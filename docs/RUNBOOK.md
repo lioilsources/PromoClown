@@ -362,5 +362,6 @@ Kirianovi na jeho vlastním X účtu nic neblokují.
 | Tribute visí ve `running` | Proces spadl mezi claimem a zápisem; `promo tributes retry <id>` |
 | Post `failed` s chybou uploadu médií | Access bypass pro `/uploads/*` chybí; `retry <id>` |
 | `no enabled bluesky channel in Postiz` | Kanál v Postizu odpojený nebo vypnutý |
+| Několik postů jednoho účtu vyšlo naráz (vždy na začátku okna) | Byly schválené před rozprostřením slotů (02f1ec6, 17. 11. 2026). `joda$ docker compose exec promo-api promo-api reschedule` ukáže plán, `… reschedule --apply` je rozprostře v rámci téhož dne (Postiz neumí změnit datum, post se smaže a založí znovu; do Telegramu nic nechodí). Před tím `promo-api backup` |
 | `reddit-monitor`: 401/403 | Přístup k Reddit API ještě není schválený |
 | Heartbeat mlčí | Mimo 07:30–22:30, nebo není co hlásit (`NO_REPLY`); `openclaw system heartbeat last` |

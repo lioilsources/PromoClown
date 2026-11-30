@@ -164,3 +164,12 @@ SELECT * FROM post_events WHERE notified = 0 ORDER BY id LIMIT 50;
 
 -- name: MarkEventNotified :exec
 UPDATE post_events SET notified = 1 WHERE id = ?;
+
+-- name: RescheduleScheduled :one
+UPDATE posts
+SET postiz_post_id = sqlc.arg('postiz_post_id'),
+    postiz_group = sqlc.arg('postiz_group'),
+    scheduled_at = sqlc.arg('scheduled_at'),
+    updated_at = sqlc.arg('now')
+WHERE id = sqlc.arg('id') AND status = 'scheduled'
+RETURNING *;

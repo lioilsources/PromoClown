@@ -5,6 +5,7 @@
 //	promo-api check          validate config and reach Postiz and Telegram
 //	promo-api publish-once   one publisher pass, then exit
 //	promo-api sync-once      one Postiz status sync, then exit
+//	promo-api reschedule     spread posts stacked on one time over their day (--apply to do it)
 //	promo-api backup         consistent SQLite snapshot into backups/, keeps 14
 //	promo-api healthcheck    exit 0 if the local /health answers
 package main
@@ -235,8 +236,10 @@ func main() {
 		err = once(ctx, cfg, log, cmd)
 	case "backup":
 		err = backup(ctx, cfg)
+	case "reschedule":
+		err = reschedule(ctx, cfg, log, os.Args[2:], os.Stdout)
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q (serve, check, publish-once, sync-once, backup, healthcheck, version)\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q (serve, check, publish-once, sync-once, reschedule, backup, healthcheck, version)\n", cmd)
 		os.Exit(2)
 	}
 	if err != nil {
@@ -378,6 +381,56 @@ func once(ctx context.Context, cfg config, log *slog.Logger, cmd string) error {
 		return pub.PublishApproved(ctx)
 	}
 	return pub.Sync(ctx)
+}
+
+// reschedule spreads posts that were stacked on one time before the spreading
+// existed (see core.Schedule.Respread). Without --apply it only prints the
+// plan. With it, every move deletes the post in Postiz and creates it again at
+// the new time; the moves are not announced in Telegram.
+func reschedule(ctx context.Context, cfg config, log *slog.Logger, args []string, w io.Writer) error {
+	apply := len(args) > 0 && args[0] == "--apply"
+	if len(args) > 1 || (len(args) == 1 && !apply) {
+		return errors.New("usage: promo-api reschedule [--apply]")
+	}
+	svc, closeDB, err := open(cfg)
+	if err != nil {
+		return err
+	}
+	defer closeDB()
+	moves, err := svc.RespreadPlan(ctx)
+	if err != nil {
+		return err
+	}
+	loc := cfg.schedule.Loc
+	for _, m := range moves {
+		fmt.Fprintf(w, "#%d %s/%s %s → %s\n", m.Post.ID, m.Post.Platform, m.Post.Account,
+			m.From.In(loc).Format("2006-01-02 15:04"), m.To.In(loc).Format("15:04"))
+	}
+	if !apply {
+		fmt.Fprintf(w, "%d posts would move (dry run; --apply moves them)\n", len(moves))
+		return nil
+	}
+	pub := newPublisher(cfg, svc, log)
+	if pub == nil {
+		return errors.New("POSTIZ_API_URL and POSTIZ_API_KEY are required")
+	}
+	moved, failed := 0, 0
+	for _, m := range moves {
+		if ctx.Err() != nil {
+			break
+		}
+		if err := pub.Reschedule(ctx, m.Post, m.From, m.To); err != nil {
+			failed++
+			fmt.Fprintf(w, "#%d failed: %v\n", m.Post.ID, err)
+			continue
+		}
+		moved++
+	}
+	fmt.Fprintf(w, "moved %d, failed %d of %d\n", moved, failed, len(moves))
+	if failed > 0 {
+		return fmt.Errorf("%d posts did not move", failed)
+	}
+	return ctx.Err()
 }
 
 // check is the deploy smoke test: config parses, the database opens and

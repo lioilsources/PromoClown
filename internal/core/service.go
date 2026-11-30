@@ -754,6 +754,80 @@ func (s *Service) MarkScheduled(ctx context.Context, id int64, postizID, group s
 	})
 }
 
+// Move is one scheduled post and the time Respread gives it.
+type Move struct {
+	Post model.Post
+	From time.Time
+	To   time.Time
+}
+
+// RespreadPlan lists the scheduled posts that sit stacked on one time and the
+// time each should move to, account by account (see Schedule.Respread). The
+// spacing follows the highest daily cap among the projects on that account,
+// which is the one the spreading used when it picked their slots.
+func (s *Service) RespreadPlan(ctx context.Context) ([]Move, error) {
+	rows, err := s.q.ListScheduled(ctx)
+	if err != nil {
+		return nil, err
+	}
+	posts, err := s.postModels(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]model.Post, len(posts))
+	type key struct{ platform, account string }
+	groups := map[key][]Slot{}
+	perDay := map[key]int{}
+	var keys []key
+	for i, r := range rows {
+		at, err := db.ParseTime(r.ScheduledAt.String)
+		if err != nil {
+			continue
+		}
+		proj, err := s.q.GetProjectByID(ctx, r.ProjectID)
+		if err != nil {
+			return nil, err
+		}
+		k := key{r.Platform, r.Account}
+		if _, ok := groups[k]; !ok {
+			keys = append(keys, k)
+		}
+		groups[k] = append(groups[k], Slot{PostID: r.ID, ProjectID: r.ProjectID, At: at})
+		perDay[k] = max(perDay[k], limitsOf(proj).perDay())
+		byID[r.ID] = posts[i]
+	}
+	now := s.now()
+	var out []Move
+	for _, k := range keys {
+		before := map[int64]time.Time{}
+		for _, sl := range groups[k] {
+			before[sl.PostID] = sl.At
+		}
+		for _, sl := range s.cfg.Schedule.Respread(groups[k], perDay[k], now) {
+			out = append(out, Move{Post: byID[sl.PostID], From: before[sl.PostID], To: sl.At})
+		}
+	}
+	return out, nil
+}
+
+// Rescheduled records that a scheduled post now lives in Postiz under a new
+// id at a new time. It is not announced in Telegram: a respread moves
+// hundreds of posts at once, and nothing about them needs a human.
+func (s *Service) Rescheduled(ctx context.Context, id int64, postizID, group string, from, at time.Time) error {
+	return s.inTx(ctx, func(q *db.Queries) error {
+		now := db.FormatTime(s.now())
+		_, err := q.RescheduleScheduled(ctx, db.RescheduleScheduledParams{
+			ID: id, PostizPostID: postizID, PostizGroup: group,
+			ScheduledAt: nullString(db.FormatTime(at)), Now: now,
+		})
+		if err != nil {
+			return wrapNotFound(err, fmt.Sprintf("scheduled post #%d", id))
+		}
+		return addEvent(ctx, q, id, "rescheduled", ActorPublisher,
+			db.FormatTime(from)+" → "+db.FormatTime(at), now)
+	})
+}
+
 // MarkPublished records a post as live. Calling it again for a post that is
 // already published is a no-op, so webhooks and polling can both report it.
 func (s *Service) MarkPublished(ctx context.Context, id int64, url string, at time.Time, actor string) (model.Post, error) {
