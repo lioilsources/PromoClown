@@ -392,8 +392,11 @@ func reschedule(ctx context.Context, cfg config, log *slog.Logger, args []string
 	fs := flag.NewFlagSet("reschedule", flag.ContinueOnError)
 	apply := fs.Bool("apply", false, "move the posts; without it only the plan is printed")
 	max := fs.Int("max", 0, "move at most this many posts, earliest first (0 = all)")
-	if err := fs.Parse(args); err != nil || fs.NArg() > 0 {
-		return errors.New("usage: promo-api reschedule [--apply] [--max N]")
+	// Postiz allows 90 POST /posts an hour per organisation (API_LIMIT) and
+	// the publisher needs some of them for fresh approvals.
+	perHour := fs.Int("per-hour", 60, "creates per hour, below Postiz's API_LIMIT of 90")
+	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || *perHour < 1 {
+		return errors.New("usage: promo-api reschedule [--apply] [--max N] [--per-hour N]")
 	}
 	svc, closeDB, err := open(cfg)
 	if err != nil {
@@ -409,8 +412,12 @@ func reschedule(ctx context.Context, cfg config, log *slog.Logger, args []string
 	}
 	loc := cfg.schedule.Loc
 	for _, m := range moves {
-		fmt.Fprintf(w, "#%d %s/%s %s → %s\n", m.Post.ID, m.Post.Platform, m.Post.Account,
-			m.From.In(loc).Format("2006-01-02 15:04"), m.To.In(loc).Format("15:04"))
+		note := ""
+		if m.Post.Status == model.StatusFailed {
+			note = " (recreate)"
+		}
+		fmt.Fprintf(w, "#%d %s/%s %s → %s%s\n", m.Post.ID, m.Post.Platform, m.Post.Account,
+			m.From.In(loc).Format("2006-01-02 15:04"), m.To.In(loc).Format("15:04"), note)
 	}
 	if !*apply {
 		fmt.Fprintf(w, "%d posts would move (dry run; --apply moves them)\n", len(moves))
@@ -420,17 +427,32 @@ func reschedule(ctx context.Context, cfg config, log *slog.Logger, args []string
 	if pub == nil {
 		return errors.New("POSTIZ_API_URL and POSTIZ_API_KEY are required")
 	}
+	pace := time.Hour / time.Duration(*perHour)
 	moved, failed := 0, 0
-	for _, m := range moves {
+	for i, m := range moves {
+		if i > 0 {
+			select {
+			case <-ctx.Done():
+			case <-time.After(pace):
+			}
+		}
 		if ctx.Err() != nil {
 			break
 		}
 		if err := pub.Reschedule(ctx, m.Post, m.From, m.To); err != nil {
 			failed++
 			fmt.Fprintf(w, "#%d failed: %v\n", m.Post.ID, err)
+			// Over the hourly limit every next create fails too, and each
+			// failure is a Telegram message. Stop; a later run finishes it.
+			var pe *postiz.Error
+			if errors.As(err, &pe) && pe.Status == http.StatusTooManyRequests {
+				fmt.Fprintln(w, "postiz rate limit reached; run reschedule --apply again later")
+				break
+			}
 			continue
 		}
 		moved++
+		fmt.Fprintf(w, "#%d moved (%d/%d)\n", m.Post.ID, moved, len(moves))
 	}
 	fmt.Fprintf(w, "moved %d, failed %d of %d\n", moved, failed, len(moves))
 	if failed > 0 {

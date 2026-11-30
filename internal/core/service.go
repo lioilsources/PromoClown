@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -770,6 +771,13 @@ func (s *Service) RespreadPlan(ctx context.Context) ([]Move, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Posts a failed reschedule left behind are not in Postiz any more; they
+	// take part in the layout and are created again whether they move or not.
+	stranded, err := s.q.ListRescheduleFailed(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows = append(rows, stranded...)
 	posts, err := s.postModels(ctx, rows)
 	if err != nil {
 		return nil, err
@@ -803,10 +811,18 @@ func (s *Service) RespreadPlan(ctx context.Context) ([]Move, error) {
 		for _, sl := range groups[k] {
 			before[sl.PostID] = sl.At
 		}
+		moved := map[int64]bool{}
 		for _, sl := range s.cfg.Schedule.Respread(groups[k], perDay[k], now) {
+			moved[sl.PostID] = true
 			out = append(out, Move{Post: byID[sl.PostID], From: before[sl.PostID], To: sl.At})
 		}
+		for _, sl := range groups[k] {
+			if p := byID[sl.PostID]; p.Status == model.StatusFailed && !moved[sl.PostID] && sl.At.After(now) {
+				out = append(out, Move{Post: p, From: sl.At, To: sl.At})
+			}
+		}
 	}
+	slices.SortStableFunc(out, func(a, b Move) int { return a.To.Compare(b.To) })
 	return out, nil
 }
 

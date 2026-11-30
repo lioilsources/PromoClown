@@ -224,4 +224,20 @@ func TestReschedule(t *testing.T) {
 	if post.Status != model.StatusFailed {
 		t.Errorf("status = %s, want failed", post.Status)
 	}
+
+	// The next run finds it and creates it again without deleting anything:
+	// its old Postiz copy is already gone.
+	fake.failWith = 0
+	moves, err := svc.RespreadPlan(ctx)
+	if err != nil || len(moves) != 1 || moves[0].Post.ID != id || !moves[0].To.Equal(moves[0].From) {
+		t.Fatalf("plan = %+v, %v; want the stranded post, in place", moves, err)
+	}
+	deletes := len(fake.deleted)
+	if err := pub.Reschedule(ctx, moves[0].Post, moves[0].From, moves[0].To); err != nil {
+		t.Fatal(err)
+	}
+	post, _ = svc.GetPost(ctx, id)
+	if post.Status != model.StatusScheduled || post.Error != "" || len(fake.deleted) != deletes {
+		t.Errorf("after recovery: %+v, deletes %d → %d", post, deletes, len(fake.deleted))
+	}
 }

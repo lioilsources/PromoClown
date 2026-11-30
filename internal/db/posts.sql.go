@@ -578,6 +578,63 @@ func (q *Queries) ListPosts(ctx context.Context, arg ListPostsParams) ([]Post, e
 	return items, nil
 }
 
+const listRescheduleFailed = `-- name: ListRescheduleFailed :many
+SELECT id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account FROM posts
+WHERE status = 'failed' AND error LIKE 'reschedule:%'
+ORDER BY scheduled_at, id
+`
+
+// A reschedule whose create failed left the post failed and gone from
+// Postiz; finishing it brings it back to scheduled.
+func (q *Queries) ListRescheduleFailed(ctx context.Context) ([]Post, error) {
+	rows, err := q.db.QueryContext(ctx, listRescheduleFailed)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Post{}
+	for rows.Next() {
+		var i Post
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.Platform,
+			&i.Kind,
+			&i.Title,
+			&i.Text,
+			&i.MediaPaths,
+			&i.ReplyToUrl,
+			&i.Warnings,
+			&i.Status,
+			&i.Revision,
+			&i.CreatedBy,
+			&i.PostizPostID,
+			&i.PostizGroup,
+			&i.ReleaseUrl,
+			&i.Error,
+			&i.ScheduledAt,
+			&i.PublishedAt,
+			&i.ApprovedAt,
+			&i.ApprovedBy,
+			&i.TelegramMsgID,
+			&i.NotifiedRevision,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Account,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listScheduled = `-- name: ListScheduled :many
 SELECT id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account FROM posts WHERE status = 'scheduled' ORDER BY scheduled_at, id
 `
@@ -1003,11 +1060,14 @@ func (q *Queries) RejectPost(ctx context.Context, arg RejectPostParams) (Post, e
 
 const rescheduleScheduled = `-- name: RescheduleScheduled :one
 UPDATE posts
-SET postiz_post_id = ?1,
+SET status = 'scheduled',
+    error = '',
+    postiz_post_id = ?1,
     postiz_group = ?2,
     scheduled_at = ?3,
     updated_at = ?4
-WHERE id = ?5 AND status = 'scheduled'
+WHERE id = ?5
+  AND (status = 'scheduled' OR (status = 'failed' AND error LIKE 'reschedule:%'))
 RETURNING id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account
 `
 

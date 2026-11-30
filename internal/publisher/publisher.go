@@ -303,7 +303,8 @@ func (p *Publisher) Reschedule(ctx context.Context, post model.Post, from, at ti
 	if err != nil {
 		return err
 	}
-	if post.PostizPostID != "" {
+	// A failed post here is one an earlier reschedule already deleted.
+	if post.PostizPostID != "" && post.Status != model.StatusFailed {
 		var pe *postiz.Error
 		if err := p.pz.DeletePost(ctx, post.PostizPostID); err != nil && !(errors.As(err, &pe) && pe.Status == 404) {
 			return fmt.Errorf("delete postiz %s: %w", post.PostizPostID, err)
@@ -311,6 +312,9 @@ func (p *Publisher) Reschedule(ctx context.Context, post model.Post, from, at ti
 	}
 	id, err := p.create(ctx, integration, post, at)
 	if err != nil {
+		if post.Status == model.StatusFailed {
+			return err // still failed, still waiting for the next run
+		}
 		if ferr := p.svc.MarkFailed(ctx, post.ID, "reschedule: "+err.Error(), core.ActorPublisher); ferr != nil {
 			p.log.Error("mark failed", "post", post.ID, "err", ferr)
 		}
