@@ -5,7 +5,7 @@
 //	promo-api check          validate config and reach Postiz and Telegram
 //	promo-api publish-once   one publisher pass, then exit
 //	promo-api sync-once      one Postiz status sync, then exit
-//	promo-api reschedule     spread posts stacked on one time over their day (--apply to do it)
+//	promo-api reschedule     spread posts stacked on one time over their day (--apply, --max N)
 //	promo-api backup         consistent SQLite snapshot into backups/, keeps 14
 //	promo-api healthcheck    exit 0 if the local /health answers
 package main
@@ -13,6 +13,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"log/slog"
@@ -388,9 +389,11 @@ func once(ctx context.Context, cfg config, log *slog.Logger, cmd string) error {
 // plan. With it, every move deletes the post in Postiz and creates it again at
 // the new time; the moves are not announced in Telegram.
 func reschedule(ctx context.Context, cfg config, log *slog.Logger, args []string, w io.Writer) error {
-	apply := len(args) > 0 && args[0] == "--apply"
-	if len(args) > 1 || (len(args) == 1 && !apply) {
-		return errors.New("usage: promo-api reschedule [--apply]")
+	fs := flag.NewFlagSet("reschedule", flag.ContinueOnError)
+	apply := fs.Bool("apply", false, "move the posts; without it only the plan is printed")
+	max := fs.Int("max", 0, "move at most this many posts, earliest first (0 = all)")
+	if err := fs.Parse(args); err != nil || fs.NArg() > 0 {
+		return errors.New("usage: promo-api reschedule [--apply] [--max N]")
 	}
 	svc, closeDB, err := open(cfg)
 	if err != nil {
@@ -401,12 +404,15 @@ func reschedule(ctx context.Context, cfg config, log *slog.Logger, args []string
 	if err != nil {
 		return err
 	}
+	if *max > 0 && len(moves) > *max {
+		moves = moves[:*max]
+	}
 	loc := cfg.schedule.Loc
 	for _, m := range moves {
 		fmt.Fprintf(w, "#%d %s/%s %s → %s\n", m.Post.ID, m.Post.Platform, m.Post.Account,
 			m.From.In(loc).Format("2006-01-02 15:04"), m.To.In(loc).Format("15:04"))
 	}
-	if !apply {
+	if !*apply {
 		fmt.Fprintf(w, "%d posts would move (dry run; --apply moves them)\n", len(moves))
 		return nil
 	}
