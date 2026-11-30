@@ -295,10 +295,15 @@ i když agent neběží.
 pro všechny. Každý obrázek je samostatný tribute se stejným autorem, projektem i
 poznámkou. Bot počká, než album dorazí celé (1,5 s bez dalšího obrázku), a odpoví
 jednou zprávou se všemi čísly. Album bez autora nezařadí vůbec. Počítej s okny:
-každý tribute zabere 5–8 minut ComfyUI, takže plné album je až hodina a půl fronty.
+každý tribute zabere 5–8 minut ComfyUI na feed (X + Bluesky = 10–16 minut), takže
+plné album jsou až tři hodiny fronty.
 
 Ve **23:00** timer `promo-tribute.timer` na Sparku frontu vyprázdní: pro každý
-záznam vybere 4 styly, nechá ComfyUI vyrobit 4 varianty a založí draft na X.
+záznam vybere 4 styly **pro každý feed zvlášť** (X vždy, Bluesky, když má projekt
+kanál v `postiz_accounts`), nechá ComfyUI vyrobit všechny varianty a založí draft
+pro každý feed. Styly se losují najednou, takže se mezi feedy neopakuje styl ani
+malíř — kdo sleduje oba účty, nevidí dvakrát stejný post. Další feed je řádek
+v `tributeFeeds` (`cmd/promo-tribute/main.go`) a textový builder s jeho limitem.
 Ráno ho schvaluješ v Telegramu jako cokoli jiného; publikuje ho publisher na JODĚ.
 
 ```bash
@@ -311,7 +316,7 @@ mac$   go run ./cmd/promo tributes list
 
 Proč 11:30: tributy potřebují ComfyUI, které běží jen v profilu **comfy** SPARKu
 (okna v AiStack `PLAN-spark-scheduler.md` §3, plánovač `rag-schedule.sh` ve
-WorldLibraryProject). Jeden obrázek trvá 66–120 s, čtyři tedy 5–8 minut; fronta musí
+WorldLibraryProject). Jeden obrázek trvá 66–120 s, čtyři tedy 5–8 minut na feed; fronta musí
 doběhnout před koncem comfy okna, jinak zbytek zůstane `queued` na další den. Když se
 okna posunou, posune se i `promo-tribute.timer` (do 30. 9. 2026 23:00, 1. 10. dopoledne 16:30, do 2. 10. 12:30 — sedm tributů ~40 min nestihlo konec okna).
 
