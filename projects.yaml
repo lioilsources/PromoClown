@@ -151,3 +151,31 @@ projects:
       - coming soon
       - next app
       - lifetime deal
+
+  # Toonfork shorts: 9:16 videos cut from the app's stories (m0/shorts.py in the
+  # Webtoon repo), Czech and English bubbles. YouTube Shorts only for now; TikTok
+  # files are uploaded by hand until the Content Posting API (v2) is approved.
+  - slug: toonfork
+    name: "Toonfork: Comics & Gamebooks"
+    status: active
+    tagline: An offline reader for vertical scrolling comics, with gamebooks where you choose what happens next.
+    audience: Webtoon, manhwa and comic readers on iPhone, iPad and Android, in twelve languages.
+    tags: [webtoon, comics, gamebook, interactive fiction, offline reader, flutter]
+    store_ios_url: https://apps.apple.com/us/app/toonfork-comics-gamebooks/id6825365010
+    ios_app_id: "6825365010"
+    store_android_url: https://play.google.com/store/apps/details?id=com.ol1n.webtoon
+    android_package: com.ol1n.webtoon
+    assets_dir: toonfork
+    hooks:
+      - 15 free stories inside the app from the first launch; no account, no sign-up.
+      - Free gamebooks where you decide what happens next.
+      - Selected panels come alive as short animated loops.
+      - Readable offline, in twelve languages.
+      - Optional story packs at 0.99 USD each.
+    forbidden_claims:
+      - subscription
+      - unlimited
+      - drawn by hand
+      - every panel is animated
+      - on Steam
+      - on Windows
