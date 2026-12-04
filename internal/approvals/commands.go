@@ -76,6 +76,36 @@ func Parse(input string) (Command, error) {
 	return cmd, nil
 }
 
+// ParseMany reads a message with one command per line, so several posts can
+// be approved or moved in one message. A message whose first line is an edit
+// is one command: the edit text may span lines.
+func ParseMany(input string) ([]Command, error) {
+	var lines []string
+	for _, l := range strings.Split(input, "\n") {
+		if strings.TrimSpace(l) != "" {
+			lines = append(lines, l)
+		}
+	}
+	if len(lines) < 2 {
+		cmd, err := Parse(input)
+		return []Command{cmd}, err
+	}
+	first, err := Parse(lines[0])
+	if err == nil && first.Verb == "edit" {
+		cmd, err := Parse(input)
+		return []Command{cmd}, err
+	}
+	cmds := make([]Command, 0, len(lines))
+	for i, l := range lines {
+		cmd, err := Parse(l)
+		if err != nil {
+			return nil, fmt.Errorf("řádek %d: %w", i+1, err)
+		}
+		cmds = append(cmds, cmd)
+	}
+	return cmds, nil
+}
+
 // CallbackData encodes a button press; it must stay under Telegram's 64 bytes.
 func CallbackData(verb string, id, revision int64) string {
 	return fmt.Sprintf("%s:%d:%d", verb, id, revision)
