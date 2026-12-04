@@ -1,6 +1,7 @@
 // Command promo-tribute drains the tribute queue: for every picture waiting in
-// promo-api it renders four restyled variants on ComfyUI and leaves a draft
-// behind. It runs on the Spark before midnight, while ComfyUI still has the
+// promo-api it renders four restyled variants per feed on ComfyUI and leaves a
+// draft for each feed behind. Every feed gets its own styles, so a follower of
+// both accounts never sees the same post twice. It runs on the Spark before midnight, while ComfyUI still has the
 // GPU; the draft it makes is approved by a human in Telegram like any other.
 //
 // Environment: PROMO_API_URL, PROMO_TOKEN, optional COMFY_URL.
@@ -33,7 +34,10 @@ const usage = `usage: promo-tribute run [--variants 4] [--max 0] [--template "..
 
 Renders every queued tribute and drafts the post. Nothing is published.
 
-  --variants N   images per post (default 4, the most X and Bluesky take)
+  --variants N   images per post (default 4, the most X and Bluesky take).
+                 Every feed the project posts to (X, plus Bluesky when it has
+                 a channel) gets its own N styles, none shared with another
+                 feed and no painter twice: two feeds render 2×N images
   --max N        stop after N tributes (default 0, the whole queue)
   --template T   post text; {credit} is the author's handle, {styles} the
                  style labels, {by} the bot's name (default TsumikiBot),
@@ -222,13 +226,26 @@ func (w *worker) preview(ctx context.Context, max int) (int, error) {
 	if max > 0 && len(queued) > max {
 		queued = queued[:max]
 	}
+	projects := map[string]model.Project{}
 	for _, t := range queued {
-		styles := restyle.Pick(w.variants, w.rand)
-		ids := make([]string, len(styles))
-		for i, s := range styles {
-			ids[i] = s.ID
+		p, ok := projects[t.Project]
+		if !ok {
+			// Read-only like the rest of the dry run. A project that cannot
+			// be read is previewed with X alone, which every tribute gets.
+			if p, err = w.api.Project(ctx, t.Project); err != nil {
+				fmt.Fprintf(w.errOut, "  project %q: %v; previewing X only\n", t.Project, err)
+			}
+			projects[t.Project] = p
 		}
-		fmt.Fprintf(w.out, "#%d %s → %s\n", t.ID, t.Credit, strings.Join(ids, ", "))
+		parts := []string{}
+		for _, fs := range pickFeedStyles(feedsFor(p), w.variants, w.rand) {
+			ids := make([]string, len(fs.styles))
+			for i, s := range fs.styles {
+				ids[i] = s.ID
+			}
+			parts = append(parts, fs.feed.platform+": "+strings.Join(ids, ", "))
+		}
+		fmt.Fprintf(w.out, "#%d %s → %s\n", t.ID, t.Credit, strings.Join(parts, " | "))
 	}
 	return len(queued), nil
 }
@@ -278,11 +295,17 @@ func (w *worker) drain(ctx context.Context, max int) (done, failed int) {
 }
 
 func (w *worker) process(ctx context.Context, t model.Tribute) error {
-	styles := restyle.Pick(w.variants, w.rand)
-	labels := make([]string, len(styles))
-	ids := make([]string, len(styles))
-	for i, s := range styles {
-		labels[i], ids[i] = s.Label, s.ID
+	project, err := w.api.Project(ctx, t.Project)
+	if err != nil {
+		return err
+	}
+	picks := pickFeedStyles(feedsFor(project), w.variants, w.rand)
+	if len(picks) == 0 {
+		return errors.New("the style catalog is empty")
+	}
+	var all []restyle.Style
+	for _, fs := range picks {
+		all = append(all, fs.styles...)
 	}
 
 	dir, err := os.MkdirTemp("", "promo-tribute-")
@@ -296,11 +319,12 @@ func (w *worker) process(ctx context.Context, t model.Tribute) error {
 		return fmt.Errorf("fetch %s: %w", t.SourcePath, err)
 	}
 
-	results, err := w.comfy.Restyle(ctx, src, styles, filepath.Join(dir, "out"))
+	// One batch for every feed: the source is uploaded to ComfyUI once and the
+	// results come back in the order of all, feed after feed.
+	results, err := w.comfy.Restyle(ctx, src, all, filepath.Join(dir, "out"))
 	if err != nil {
 		return err
 	}
-
 	media := make([]string, 0, len(results))
 	for _, r := range results {
 		asset, err := w.api.UploadAsset(ctx, t.Project, r.Path)
@@ -310,34 +334,123 @@ func (w *worker) process(ctx context.Context, t model.Tribute) error {
 		media = append(media, asset.Path)
 	}
 
-	project, err := w.api.Project(ctx, t.Project)
-	if err != nil {
-		return err
-	}
-	draft, err := w.api.Draft(ctx, model.DraftRequest{
-		Project:    t.Project,
-		Platform:   model.PlatformX,
-		Text:       postText(w.template, t, project, labels, w.by),
-		MediaPaths: media,
-	})
-	if err != nil {
-		return err
+	// The first feed is X: its draft is the one the queue records, and failing
+	// it fails the tribute. Any other feed's draft is approved on its own, and
+	// failing it does not undo the X draft.
+	var primary *model.PostResult
+	var ids []string
+	offset := 0
+	for i, fs := range picks {
+		labels := make([]string, len(fs.styles))
+		feedIDs := make([]string, len(fs.styles))
+		for j, s := range fs.styles {
+			labels[j], feedIDs[j] = s.Label, s.ID
+		}
+		feedMedia := media[offset : offset+len(fs.styles)]
+		offset += len(fs.styles)
+		draft, err := w.api.Draft(ctx, model.DraftRequest{
+			Project:    t.Project,
+			Platform:   fs.feed.platform,
+			Text:       fs.feed.text(w.template, t, project, labels, w.by),
+			MediaPaths: feedMedia,
+		})
+		if err != nil {
+			if i == 0 {
+				return err
+			}
+			fmt.Fprintf(w.errOut, "  %s draft for tribute #%d failed: %v\n", fs.feed.platform, t.ID, err)
+			continue
+		}
+		ids = append(ids, feedIDs...)
+		if i == 0 {
+			primary = &draft
+			continue
+		}
+		fmt.Fprintf(w.out, "#%d → %s draft #%d (%s)\n", t.ID, fs.feed.platform, draft.Post.ID, strings.Join(feedIDs, ", "))
 	}
 	if _, err := w.api.FinishTribute(ctx, t.ID, model.TributeDoneRequest{
-		PostID: draft.Post.ID, Styles: ids,
+		PostID: primary.Post.ID, Styles: ids,
 	}); err != nil {
-		return fmt.Errorf("draft #%d made, but the queue still says running: %w", draft.Post.ID, err)
+		return fmt.Errorf("draft #%d made, but the queue still says running: %w", primary.Post.ID, err)
 	}
-	fmt.Fprintf(w.out, "#%d → draft #%d (%s)\n", t.ID, draft.Post.ID, strings.Join(ids, ", "))
-	for _, warn := range draft.Warnings {
+	fmt.Fprintf(w.out, "#%d → draft #%d (%s)\n", t.ID, primary.Post.ID, strings.Join(ids[:len(picks[0].styles)], ", "))
+	for _, warn := range primary.Warnings {
 		fmt.Fprintf(w.errOut, "  warning: %s\n", warn)
 	}
 	return nil
 }
 
+// feed is one place a tribute is posted to and how its text is written there.
+type feed struct {
+	platform string
+	text     func(template string, t model.Tribute, p model.Project, labels []string, by string) string
+}
+
+// tributeFeeds lists every feed a tribute can go to, X first: X is drafted for
+// every project, the rest only for a project with its own channel there. A new
+// feed is a row here plus a text builder that fits its length limit.
+var tributeFeeds = []feed{
+	{model.PlatformX, postText},
+	{model.PlatformBluesky, blueskyPostText},
+}
+
+// feedsFor is the feeds this project's tributes go to.
+func feedsFor(p model.Project) []feed {
+	out := []feed{tributeFeeds[0]}
+	for _, f := range tributeFeeds[1:] {
+		if p.Account(f.platform) != "" {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+type feedStyles struct {
+	feed   feed
+	styles []restyle.Style
+}
+
+// pickFeedStyles gives every feed n styles of its own. They are picked in one
+// draw, so no style and no painter repeats across feeds. A feed the catalog
+// runs out for is left out; X always comes first.
+func pickFeedStyles(feeds []feed, n int, rnd *rand.Rand) []feedStyles {
+	styles := restyle.Pick(n*len(feeds), rnd)
+	out := make([]feedStyles, 0, len(feeds))
+	for _, f := range feeds {
+		if len(styles) == 0 {
+			break
+		}
+		k := min(n, len(styles))
+		out = append(out, feedStyles{feed: f, styles: styles[:k]})
+		styles = styles[k:]
+	}
+	return out
+}
+
 // postText fills the template and, if the result does not fit X, drops the
 // style list — the credit and the link are the parts that have to survive.
 func postText(template string, t model.Tribute, p model.Project, labels []string, by string) string {
+	return buildText(template, t, p, labels, by, func(s string) bool { return core.XLength(s) <= 280 })
+}
+
+// blueskyPostText is the Bluesky variant: the credit is an X handle, which
+// means nothing on Bluesky, so it names the author and links their X profile.
+func blueskyPostText(template string, t model.Tribute, p model.Project, labels []string, by string) string {
+	t.Credit = blueskyCredit(t.Credit)
+	return buildText(template, t, p, labels, by, func(s string) bool { return core.GraphemeLength(s) <= 300 })
+}
+
+// blueskyCredit turns "@handle" into "handle (x.com/handle)"; anything that is
+// not a bare X handle is kept as it is.
+func blueskyCredit(credit string) string {
+	h := strings.TrimPrefix(strings.TrimSpace(credit), "@")
+	if h == "" || h == strings.TrimSpace(credit) || strings.ContainsAny(h, " /.@") {
+		return credit
+	}
+	return h + " (x.com/" + h + ")"
+}
+
+func buildText(template string, t model.Tribute, p model.Project, labels []string, by string, fits func(string) bool) string {
 	link := p.WebsiteURL
 	if link == "" && len(p.Links()) > 0 {
 		link = p.Links()[0]
@@ -353,7 +466,7 @@ func postText(template string, t model.Tribute, p model.Project, labels []string
 		return strings.TrimSpace(collapseBlankLines(out))
 	}
 	text := fill(strings.Join(labels, " · "))
-	if core.XLength(text) > 280 {
+	if !fits(text) {
 		text = fill("")
 	}
 	return text
