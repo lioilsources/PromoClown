@@ -76,14 +76,15 @@ SET status = 'rejected',
 WHERE id = sqlc.arg('id') AND status IN ('draft', 'approved', 'failed')
 RETURNING *;
 
--- A failed post goes back to approved so the publisher picks it up again.
+-- A failed or scheduled post goes back to approved so the publisher picks it
+-- up again (retry, reschedule); the publisher drops its old Postiz post first.
 -- name: RetryPost :one
 UPDATE posts
 SET status = 'approved',
     error = '',
     scheduled_at = sqlc.arg('scheduled_at'),
     updated_at = sqlc.arg('now')
-WHERE id = sqlc.arg('id') AND status = 'failed'
+WHERE id = sqlc.arg('id') AND status IN ('failed', 'scheduled')
 RETURNING *;
 
 -- name: ListApprovedForPostiz :many

@@ -19,6 +19,7 @@ func TestParse(t *testing.T) {
 		{"ne 3", Command{Verb: "no", ID: 3}},
 		{"edit 12 First line\nSecond line", Command{Verb: "edit", ID: 12, Text: "First line\nSecond line"}},
 		{"done 7 https://www.reddit.com/r/x/comments/1/_/abc", Command{Verb: "done", ID: 7, Text: "https://www.reddit.com/r/x/comments/1/_/abc"}},
+		{"at 12 2026-09-14T10:00", Command{Verb: "at", ID: 12, At: "2026-09-14T10:00"}},
 		{"list", Command{Verb: "list"}},
 		{"/start", Command{Verb: "help"}},
 	}
@@ -33,7 +34,7 @@ func TestParse(t *testing.T) {
 		}
 	}
 
-	for _, bad := range []string{"ok", "edit 12", "publish 12 now", "12", ""} {
+	for _, bad := range []string{"ok", "edit 12", "at 12", "publish 12 now", "12", ""} {
 		if _, err := Parse(bad); err == nil {
 			t.Errorf("Parse(%q) should fail", bad)
 		}

@@ -244,6 +244,14 @@ func (p *Publisher) publish(ctx context.Context, post model.Post) error {
 		}
 	}
 
+	// A retried or rescheduled post still points at its old Postiz post:
+	// delete it, so it neither publishes at the old time nor gets adopted.
+	if post.PostizPostID != "" {
+		if err := p.dropOld(ctx, post.PostizPostID); err != nil {
+			return fmt.Errorf("delete old postiz post %s: %w", post.PostizPostID, err)
+		}
+	}
+
 	// A crash between creating the post and recording it would otherwise
 	// create it twice on the next pass.
 	if existing, err := p.findExisting(ctx, integration, post, at); err != nil {
@@ -314,11 +322,32 @@ func (p *Publisher) findExisting(ctx context.Context, integration string, post m
 		return nil, err
 	}
 	for i := range list {
-		if list[i].Integration.ID == integration && sameText(post.Text, list[i].Content) {
+		if list[i].State != postiz.StateError && list[i].Integration.ID == integration && sameText(post.Text, list[i].Content) {
 			return &list[i], nil
 		}
 	}
 	return nil, nil
+}
+
+// dropOld deletes a Postiz post. Postiz answers an unknown id with an error,
+// so on failure it checks whether the post is still there.
+func (p *Publisher) dropOld(ctx context.Context, id string) error {
+	err := p.pz.DeletePost(ctx, id)
+	if err == nil {
+		p.log.Info("deleted old postiz post", "postiz", id)
+		return nil
+	}
+	now := p.now()
+	list, lerr := p.pz.Posts(ctx, now.Add(-30*24*time.Hour), now.Add(400*24*time.Hour))
+	if lerr != nil {
+		return err
+	}
+	for _, r := range list {
+		if r.ID == id {
+			return err
+		}
+	}
+	return nil
 }
 
 // Sync reads the state of every scheduled post back from Postiz.
