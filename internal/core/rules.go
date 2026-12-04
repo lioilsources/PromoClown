@@ -1,8 +1,10 @@
 package core
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -480,4 +482,85 @@ func containsClaim(text, claim string) bool {
 	}
 	re := regexp.MustCompile(`(?i)(^|[^\p{L}\p{N}])` + regexp.QuoteMeta(c) + `($|[^\p{L}\p{N}])`)
 	return re.MatchString(text)
+}
+
+// Respread moves posts of one account that were stacked onto the same time
+// before posts were spread over the day (02f1ec6): every local day from the
+// one after `after` whose posts sit closer than the spacing is laid out on
+// the grid NextSlot uses (window start, then one spacing apart), moving as
+// few posts as it can. Days that are already spread, or that hold more posts
+// than fit the window, are left as they are. Only the slots that move are returned, with the new time.
+func (s Schedule) Respread(slots []Slot, perDay int, after time.Time) []Slot {
+	space := s.spacing(Limits{PerDay: perDay})
+	if space <= 0 {
+		return nil
+	}
+	first := s.at(after, 0).AddDate(0, 0, 1)
+	byDay := map[time.Time][]Slot{}
+	var days []time.Time
+	for _, sl := range slots {
+		if sl.At.Before(first) {
+			continue
+		}
+		d := s.at(sl.At, 0)
+		if _, ok := byDay[d]; !ok {
+			days = append(days, d)
+		}
+		byDay[d] = append(byDay[d], sl)
+	}
+	slices.SortFunc(days, func(a, b time.Time) int { return a.Compare(b) })
+
+	var out []Slot
+	for _, d := range days {
+		day := byDay[d]
+		slices.SortFunc(day, func(a, b Slot) int {
+			if c := a.At.Compare(b.At); c != 0 {
+				return c
+			}
+			return cmp.Compare(a.PostID, b.PostID)
+		})
+		stacked := false
+		for i := 1; i < len(day); i++ {
+			if day[i].At.Sub(day[i-1].At) < space {
+				stacked = true
+			}
+		}
+		if !stacked {
+			continue
+		}
+		// The grid NextSlot fills a day with. A post already on a free point
+		// of it stays; the rest take the free points in order, so a day with
+		// three posts at the start and two spread ones moves only two.
+		var grid []time.Time
+		end := s.at(d, s.WindowEnd)
+		for at := s.at(d, s.WindowStart); at.Before(end) && len(grid) < len(day); at = roundUp(at.Add(space).In(s.Loc)) {
+			grid = append(grid, at.UTC())
+		}
+		if len(grid) < len(day) {
+			continue
+		}
+		taken := make([]bool, len(grid))
+		keep := make([]bool, len(day))
+		for i, sl := range day {
+			for j, g := range grid {
+				if !taken[j] && sl.At.Equal(g) {
+					taken[j], keep[i] = true, true
+					break
+				}
+			}
+		}
+		j := 0
+		for i, sl := range day {
+			if keep[i] {
+				continue
+			}
+			for taken[j] {
+				j++
+			}
+			taken[j] = true
+			sl.At = grid[j]
+			out = append(out, sl)
+		}
+	}
+	return out
 }

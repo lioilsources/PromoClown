@@ -216,3 +216,14 @@ func (c *Client) Posts(ctx context.Context, start, end time.Time) ([]Post, error
 	err := c.getJSON(ctx, "/posts", url.Values{"startDate": {FormatDate(start)}, "endDate": {FormatDate(end)}}, &out)
 	return out.Posts, err
 }
+
+// DeletePost removes a post, and the rest of its group, from the calendar.
+// The Public API has no way to move a post to another date; deleting it and
+// creating it again is the way.
+func (c *Client) DeletePost(ctx context.Context, id string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, c.BaseURL+"/posts/"+url.PathEscape(id), nil)
+	if err != nil {
+		return err
+	}
+	return c.do(req, nil)
+}
