@@ -186,6 +186,8 @@ projects:
     tagline: Vertical comics that work offline — free stories, gamebooks where you choose, and panels that come alive.
     audience: Readers of vertical comics and webtoons, and fans of choose-your-path stories.
     tags: [comics, webtoon, gamebook, offline reading, flutter]
+    store_ios_url: https://apps.apple.com/us/app/toonfork-comics-gamebooks/id6825365010
+    ios_app_id: "6825365010"
     android_package: com.ol1n.webtoon
     store_android_url: https://play.google.com/store/apps/details?id=com.ol1n.webtoon
     website_url: https://olin.now/webtoon
@@ -196,8 +198,6 @@ projects:
       - Selected panels come alive in short loops — rain on a window, wind in the hair.
       - Reads offline.
     forbidden_claims:
-      - on the App Store
-      - on iPhone
       - unlimited
       - free forever
 
