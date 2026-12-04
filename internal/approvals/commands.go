@@ -9,7 +9,7 @@ import (
 
 // Command is one instruction from the approver, typed or from a button.
 type Command struct {
-	Verb     string // ok | no | edit | title | retry | done | show | list | help
+	Verb     string // ok | no | edit | title | retry | at | done | show | list | help
 	ID       int64
 	Revision int64  // set by buttons; 0 means "the last preview sent"
 	At       string // requested publication time
@@ -22,6 +22,7 @@ var aliases = map[string]string{
 	"edit": "edit", "uprav": "edit",
 	"title": "title", "titulek": "title",
 	"retry": "retry", "znovu": "retry",
+	"at": "at", "presun": "at", "move": "at",
 	"done": "done", "hotovo": "done",
 	"show": "show", "ukaz": "show",
 	"list": "list", "drafts": "list",
@@ -60,6 +61,11 @@ func Parse(input string) (Command, error) {
 			at = strings.TrimSpace(at[3:])
 		}
 		cmd.At, cmd.Text = at, ""
+	case "at":
+		cmd.At, cmd.Text = strings.TrimSpace(cmd.Text), ""
+		if cmd.At == "" {
+			return Command{}, fmt.Errorf("at %d potřebuje čas, např. at %d 2026-09-14T10:00", cmd.ID, cmd.ID)
+		}
 	case "edit", "title":
 		if strings.TrimSpace(cmd.Text) == "" {
 			return Command{}, fmt.Errorf("%s %d potřebuje nový text", verb, cmd.ID)

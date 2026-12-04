@@ -681,14 +681,37 @@ func (s *Service) Reject(ctx context.Context, id int64, req model.RejectRequest)
 
 // Retry sends a failed post back to the publisher with a fresh slot.
 func (s *Service) Retry(ctx context.Context, id int64, req model.RetryRequest) (model.PostResult, error) {
+	return s.requeue(ctx, id, req, "retried", func(post db.Post) error {
+		if post.Status != model.StatusFailed {
+			return fmt.Errorf("post #%d is %s, only failed posts can be retried: %w", id, post.Status, ErrConflict)
+		}
+		return nil
+	})
+}
+
+// Reschedule moves a scheduled (or failed) post to a new time. The publisher
+// deletes its old Postiz post and creates it again at that time.
+func (s *Service) Reschedule(ctx context.Context, id int64, req model.RetryRequest) (model.PostResult, error) {
+	if strings.TrimSpace(req.ScheduledAt) == "" {
+		return model.PostResult{}, invalid("reschedule needs a time")
+	}
+	return s.requeue(ctx, id, req, "rescheduled", func(post db.Post) error {
+		if post.Status != model.StatusScheduled && post.Status != model.StatusFailed {
+			return fmt.Errorf("post #%d is %s, only scheduled or failed posts can be rescheduled: %w", id, post.Status, ErrConflict)
+		}
+		return nil
+	})
+}
+
+func (s *Service) requeue(ctx context.Context, id int64, req model.RetryRequest, event string, allowed func(db.Post) error) (model.PostResult, error) {
 	var res model.PostResult
 	err := s.inTx(ctx, func(q *db.Queries) error {
 		post, err := q.GetPost(ctx, id)
 		if err != nil {
 			return wrapNotFound(err, fmt.Sprintf("post #%d", id))
 		}
-		if post.Status != model.StatusFailed {
-			return fmt.Errorf("post #%d is %s, only failed posts can be retried: %w", id, post.Status, ErrConflict)
+		if err := allowed(post); err != nil {
+			return err
 		}
 		at, warns, err := s.slotFor(ctx, q, post, req.ScheduledAt)
 		if err != nil {
@@ -697,9 +720,9 @@ func (s *Service) Retry(ctx context.Context, id int64, req model.RetryRequest) (
 		now := db.FormatTime(s.now())
 		row, err := q.RetryPost(ctx, db.RetryPostParams{ID: id, ScheduledAt: at, Now: now})
 		if err != nil {
-			return wrapNotFound(err, fmt.Sprintf("failed post #%d", id))
+			return wrapNotFound(err, fmt.Sprintf("post #%d", id))
 		}
-		if err := addEvent(ctx, q, id, "retried", req.Actor, at.String, now); err != nil {
+		if err := addEvent(ctx, q, id, event, req.Actor, at.String, now); err != nil {
 			return err
 		}
 		slugs, err := s.slugs(ctx, q)

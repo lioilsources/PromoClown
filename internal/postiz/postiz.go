@@ -208,6 +208,15 @@ func (c *Client) CreatePost(ctx context.Context, cr CreateRequest) ([]Created, e
 	return out, c.do(req, &out)
 }
 
+// DeletePost deletes a post and the rest of its group.
+func (c *Client) DeletePost(ctx context.Context, id string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, c.BaseURL+"/posts/"+url.PathEscape(id), nil)
+	if err != nil {
+		return err
+	}
+	return c.do(req, nil)
+}
+
 // Posts lists top-level posts whose publish date falls in [start, end].
 func (c *Client) Posts(ctx context.Context, start, end time.Time) ([]Post, error) {
 	var out struct {

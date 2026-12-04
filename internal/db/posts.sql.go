@@ -1007,7 +1007,7 @@ SET status = 'approved',
     error = '',
     scheduled_at = ?1,
     updated_at = ?2
-WHERE id = ?3 AND status = 'failed'
+WHERE id = ?3 AND status IN ('failed', 'scheduled')
 RETURNING id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account
 `
 
@@ -1017,7 +1017,8 @@ type RetryPostParams struct {
 	ID          int64
 }
 
-// A failed post goes back to approved so the publisher picks it up again.
+// A failed or scheduled post goes back to approved so the publisher picks it
+// up again (retry, reschedule); the publisher drops its old Postiz post first.
 func (q *Queries) RetryPost(ctx context.Context, arg RetryPostParams) (Post, error) {
 	row := q.db.QueryRowContext(ctx, retryPost, arg.ScheduledAt, arg.Now, arg.ID)
 	var i Post
