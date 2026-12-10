@@ -191,16 +191,19 @@ func (b *Bot) handle(ctx context.Context, u telegram.Update) {
 			b.handlePhoto(ctx, m)
 			return
 		}
-		cmd, err := Parse(m.Text)
+		cmds, err := ParseMany(m.Text)
 		if err != nil {
 			b.say(ctx, m.Chat.ID, "❓ "+html.EscapeString(err.Error())+"\n\n"+helpText)
 			return
 		}
-		res := b.execute(ctx, cmd, *m.From)
-		if res.clearPreview && res.previewMsg != 0 {
-			b.clear(ctx, m.Chat.ID, res.previewMsg)
+		// One command per line; each line gets its own reply, in order.
+		for _, cmd := range cmds {
+			res := b.execute(ctx, cmd, *m.From)
+			if res.clearPreview && res.previewMsg != 0 {
+				b.clear(ctx, m.Chat.ID, res.previewMsg)
+			}
+			b.say(ctx, m.Chat.ID, res.text)
 		}
-		b.say(ctx, m.Chat.ID, res.text)
 	}
 }
 
@@ -228,6 +231,8 @@ const helpText = `<b>Schvalování postů</b>
 <code>title 12 nový titulek</code> titulek YouTube videa
 <code>no 12 důvod</code> zamítnout
 <code>retry 12</code> znovu zkusit neúspěšný post
+<code>at 12 2026-09-14T10:00</code> přeplánovat naplánovaný post
+Víc příkazů v jedné zprávě: každý na vlastní řádek.
 <code>done 12 url</code> Reddit odpověď odeslaná ručně
 <code>show 12</code> · <code>list</code>
 
@@ -337,6 +342,17 @@ func (b *Bot) execute(ctx context.Context, cmd Command, from telegram.User) resu
 		b.onApproved()
 		var sb strings.Builder
 		fmt.Fprintf(&sb, "🔁 #%d znovu ve frontě → <b>%s</b>.", res.Post.ID, localTime(res.Post.ScheduledAt, b.svc.Location()))
+		writeWarnings(&sb, res.Warnings)
+		return result{text: sb.String()}
+
+	case "at":
+		res, err := b.svc.Reschedule(ctx, cmd.ID, model.RetryRequest{ScheduledAt: cmd.At, Actor: actor})
+		if err != nil {
+			return b.failure(err)
+		}
+		b.onApproved()
+		var sb strings.Builder
+		fmt.Fprintf(&sb, "📅 #%d přeplánováno → <b>%s</b>. Starý post v Postizu se smaže.", res.Post.ID, localTime(res.Post.ScheduledAt, b.svc.Location()))
 		writeWarnings(&sb, res.Warnings)
 		return result{text: sb.String()}
 

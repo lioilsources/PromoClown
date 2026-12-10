@@ -3,6 +3,7 @@ package publisher
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -56,21 +57,23 @@ func (f *fakePostiz) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var cr postiz.CreateRequest
 		json.NewDecoder(r.Body).Decode(&cr)
 		f.created = append(f.created, cr)
-		p := postiz.Post{ID: "pz-1", Content: "<p>" + cr.Posts[0].Value[0].Content + "</p>", PublishDate: cr.Date, State: postiz.StateQueue}
+		pid := fmt.Sprintf("pz-%d", len(f.created))
+		p := postiz.Post{ID: pid, Content: "<p>" + cr.Posts[0].Value[0].Content + "</p>", PublishDate: cr.Date, State: postiz.StateQueue}
 		p.Integration.ID = cr.Posts[0].Integration.ID
 		f.posts = append(f.posts, p)
-		json.NewEncoder(w).Encode([]postiz.Created{{PostID: "pz-1", Integration: cr.Posts[0].Integration.ID}})
+		json.NewEncoder(w).Encode([]postiz.Created{{PostID: pid, Integration: cr.Posts[0].Integration.ID}})
 	case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/api/public/v1/posts/"):
 		id := strings.TrimPrefix(r.URL.Path, "/api/public/v1/posts/")
-		f.deleted = append(f.deleted, id)
-		kept := f.posts[:0]
-		for _, p := range f.posts {
-			if p.ID != id {
-				kept = append(kept, p)
+		for i := range f.posts {
+			if f.posts[i].ID == id {
+				f.posts = append(f.posts[:i], f.posts[i+1:]...)
+				f.deleted = append(f.deleted, id)
+				io.WriteString(w, `{}`)
+				return
 			}
 		}
-		f.posts = kept
-		io.WriteString(w, `{}`)
+		// What Postiz does with an unknown id: getPost returns null, .group throws.
+		http.Error(w, `{"statusCode":500}`, http.StatusInternalServerError)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/public/v1/posts":
 		json.NewEncoder(w).Encode(map[string]any{"posts": f.posts})
 	default:
@@ -239,5 +242,65 @@ func TestReschedule(t *testing.T) {
 	post, _ = svc.GetPost(ctx, id)
 	if post.Status != model.StatusScheduled || post.Error != "" || len(fake.deleted) != deletes {
 		t.Errorf("after recovery: %+v, deletes %d → %d", post, deletes, len(fake.deleted))
+	}
+}
+
+func TestRescheduleReplacesPostizPost(t *testing.T) {
+	ctx := context.Background()
+	svc, pub, fake, id := setup(t)
+	if err := pub.PublishApproved(ctx); err != nil {
+		t.Fatal(err)
+	}
+	when := time.Now().Add(48 * time.Hour).UTC().Truncate(time.Minute)
+	res, err := svc.Reschedule(ctx, id, model.RetryRequest{ScheduledAt: when.Format("2006-01-02T15:04"), Actor: "test"})
+	if err != nil || res.Post.Status != model.StatusApproved {
+		t.Fatalf("reschedule: %+v %v", res.Post, err)
+	}
+	if err := pub.PublishApproved(ctx); err != nil {
+		t.Fatal(err)
+	}
+	post, _ := svc.GetPost(ctx, id)
+	if len(fake.deleted) != 1 || fake.deleted[0] != "pz-1" || len(fake.created) != 2 || post.PostizPostID != "pz-2" {
+		t.Fatalf("deleted=%v created=%d post=%+v", fake.deleted, len(fake.created), post)
+	}
+	if fake.created[1].Date != postiz.FormatDate(when) {
+		t.Fatalf("new date = %s, want %s", fake.created[1].Date, postiz.FormatDate(when))
+	}
+
+	// A draft cannot be rescheduled, and a time is required.
+	if _, err := svc.Reschedule(ctx, id, model.RetryRequest{Actor: "test"}); err == nil {
+		t.Fatal("reschedule without a time should fail")
+	}
+}
+
+func TestRetryReplacesErroredPostizPost(t *testing.T) {
+	ctx := context.Background()
+	svc, pub, fake, id := setup(t)
+	if err := pub.PublishApproved(ctx); err != nil {
+		t.Fatal(err)
+	}
+	fake.mu.Lock()
+	fake.posts[0].State = postiz.StateError
+	fake.mu.Unlock()
+	if err := pub.Sync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Retry(ctx, id, model.RetryRequest{Actor: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := pub.PublishApproved(ctx); err != nil {
+		t.Fatal(err)
+	}
+	post, _ := svc.GetPost(ctx, id)
+	if post.Status != model.StatusScheduled || post.PostizPostID != "pz-2" || len(fake.deleted) != 1 {
+		t.Fatalf("errored post adopted instead of replaced: %+v deleted=%v", post, fake.deleted)
+	}
+}
+
+func TestDropOldToleratesMissingPost(t *testing.T) {
+	ctx := context.Background()
+	_, pub, _, _ := setup(t)
+	if err := pub.dropOld(ctx, "pz-gone"); err != nil {
+		t.Fatalf("missing post should count as deleted: %v", err)
 	}
 }

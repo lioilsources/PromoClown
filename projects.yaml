@@ -9,7 +9,7 @@ projects:
     name: "Kirian: Space Shooter"
     status: active
     tagline: Roguelike arcade shmup — a 2D vertical-scrolling space shooter with a roguelike loop.
-    audience: Shoot 'em up and retro arcade fans on iPhone, iPad and Android.
+    audience: Shoot 'em up and retro arcade fans on iPhone, iPad, Android and PC (Steam).
     tags: [shmup, roguelike, arcade, indie game, flutter]
     store_ios_url: https://apps.apple.com/us/app/kirian/id6774868017
     ios_app_id: "6774868017"
@@ -20,10 +20,14 @@ projects:
     hooks:
       - 18 sectors, 12 enemy types and 8 weapons, with a roguelike loop between runs.
       - Local Wi-Fi co-op for two players on the couch.
-      - Free with no ads; 14 ship skins, some of them $0.99 each.
+      - Free with no ads; 24 visual skins, each a different era of the genre, $0.99 each or all of them in one bundle.
+      - "Training arena: tune the boss (parts, companions, speed, gauntlet) and test any loadout."
+      - Sigils, specials you draw as a gesture on the pad mid-fight.
+      - Coming soon to Steam (Windows, macOS, Linux) — wishlist https://store.steampowered.com/app/5258090/
       - Game Center leaderboards and game controller support.
     forbidden_claims:
-      - on Steam
+      - out now on Steam
+      - available on Steam
       - online multiplayer
       - pay to win
 
@@ -186,6 +190,8 @@ projects:
     tagline: Vertical comics that work offline — free stories, gamebooks where you choose, and panels that come alive.
     audience: Readers of vertical comics and webtoons, and fans of choose-your-path stories.
     tags: [comics, webtoon, gamebook, offline reading, flutter]
+    store_ios_url: https://apps.apple.com/us/app/toonfork-comics-gamebooks/id6825365010
+    ios_app_id: "6825365010"
     android_package: com.ol1n.webtoon
     store_android_url: https://play.google.com/store/apps/details?id=com.ol1n.webtoon
     website_url: https://olin.now/webtoon
@@ -196,8 +202,6 @@ projects:
       - Selected panels come alive in short loops — rain on a window, wind in the hair.
       - Reads offline.
     forbidden_claims:
-      - on the App Store
-      - on iPhone
       - unlimited
       - free forever
 

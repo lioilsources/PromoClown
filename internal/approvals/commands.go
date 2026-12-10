@@ -9,7 +9,7 @@ import (
 
 // Command is one instruction from the approver, typed or from a button.
 type Command struct {
-	Verb     string // ok | no | edit | title | retry | done | show | list | help
+	Verb     string // ok | no | edit | title | retry | at | done | show | list | help
 	ID       int64
 	Revision int64  // set by buttons; 0 means "the last preview sent"
 	At       string // requested publication time
@@ -22,6 +22,7 @@ var aliases = map[string]string{
 	"edit": "edit", "uprav": "edit",
 	"title": "title", "titulek": "title",
 	"retry": "retry", "znovu": "retry",
+	"at": "at", "presun": "at", "move": "at",
 	"done": "done", "hotovo": "done",
 	"show": "show", "ukaz": "show",
 	"list": "list", "drafts": "list",
@@ -60,6 +61,11 @@ func Parse(input string) (Command, error) {
 			at = strings.TrimSpace(at[3:])
 		}
 		cmd.At, cmd.Text = at, ""
+	case "at":
+		cmd.At, cmd.Text = strings.TrimSpace(cmd.Text), ""
+		if cmd.At == "" {
+			return Command{}, fmt.Errorf("at %d potřebuje čas, např. at %d 2026-09-14T10:00", cmd.ID, cmd.ID)
+		}
 	case "edit", "title":
 		if strings.TrimSpace(cmd.Text) == "" {
 			return Command{}, fmt.Errorf("%s %d potřebuje nový text", verb, cmd.ID)
@@ -68,6 +74,36 @@ func Parse(input string) (Command, error) {
 		cmd.Text = ""
 	}
 	return cmd, nil
+}
+
+// ParseMany reads a message with one command per line, so several posts can
+// be approved or moved in one message. A message whose first line is an edit
+// is one command: the edit text may span lines.
+func ParseMany(input string) ([]Command, error) {
+	var lines []string
+	for _, l := range strings.Split(input, "\n") {
+		if strings.TrimSpace(l) != "" {
+			lines = append(lines, l)
+		}
+	}
+	if len(lines) < 2 {
+		cmd, err := Parse(input)
+		return []Command{cmd}, err
+	}
+	first, err := Parse(lines[0])
+	if err == nil && first.Verb == "edit" {
+		cmd, err := Parse(input)
+		return []Command{cmd}, err
+	}
+	cmds := make([]Command, 0, len(lines))
+	for i, l := range lines {
+		cmd, err := Parse(l)
+		if err != nil {
+			return nil, fmt.Errorf("řádek %d: %w", i+1, err)
+		}
+		cmds = append(cmds, cmd)
+	}
+	return cmds, nil
 }
 
 // CallbackData encodes a button press; it must stay under Telegram's 64 bytes.

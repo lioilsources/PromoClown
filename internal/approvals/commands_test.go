@@ -19,6 +19,7 @@ func TestParse(t *testing.T) {
 		{"ne 3", Command{Verb: "no", ID: 3}},
 		{"edit 12 First line\nSecond line", Command{Verb: "edit", ID: 12, Text: "First line\nSecond line"}},
 		{"done 7 https://www.reddit.com/r/x/comments/1/_/abc", Command{Verb: "done", ID: 7, Text: "https://www.reddit.com/r/x/comments/1/_/abc"}},
+		{"at 12 2026-09-14T10:00", Command{Verb: "at", ID: 12, At: "2026-09-14T10:00"}},
 		{"list", Command{Verb: "list"}},
 		{"/start", Command{Verb: "help"}},
 	}
@@ -33,7 +34,7 @@ func TestParse(t *testing.T) {
 		}
 	}
 
-	for _, bad := range []string{"ok", "edit 12", "publish 12 now", "12", ""} {
+	for _, bad := range []string{"ok", "edit 12", "at 12", "publish 12 now", "12", ""} {
 		if _, err := Parse(bad); err == nil {
 			t.Errorf("Parse(%q) should fail", bad)
 		}
@@ -65,5 +66,35 @@ func TestVisibleLen(t *testing.T) {
 	}
 	if !strings.Contains(fitMessage(strings.Repeat("x", 5000)), "…") {
 		t.Error("fitMessage did not truncate")
+	}
+}
+
+func TestParseMany(t *testing.T) {
+	cmds, err := ParseMany("retry 1145\nat 1144 2026-12-04T18:00\n\n ok 7 ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Command{{Verb: "retry", ID: 1145}, {Verb: "at", ID: 1144, At: "2026-12-04T18:00"}, {Verb: "ok", ID: 7}}
+	if len(cmds) != len(want) {
+		t.Fatalf("got %+v", cmds)
+	}
+	for i := range want {
+		if cmds[i] != want[i] {
+			t.Errorf("line %d = %+v, want %+v", i+1, cmds[i], want[i])
+		}
+	}
+
+	// An edit keeps its multi-line text.
+	cmds, err = ParseMany("edit 12 First line\nSecond line")
+	if err != nil || len(cmds) != 1 || cmds[0].Text != "First line\nSecond line" {
+		t.Fatalf("edit: %+v %v", cmds, err)
+	}
+
+	// One bad line rejects the whole message, nothing runs.
+	if _, err := ParseMany("ok 1\nhello"); err == nil || !strings.Contains(err.Error(), "řádek 2") {
+		t.Fatalf("bad line: %v", err)
+	}
+	if cmds, err := ParseMany("ok 3"); err != nil || len(cmds) != 1 || cmds[0].ID != 3 {
+		t.Fatalf("single: %+v %v", cmds, err)
 	}
 }
