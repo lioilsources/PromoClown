@@ -46,7 +46,9 @@ projects:
     postiz_accounts:
       x: wakeupm_sfw
       bluesky: ol1n.bsky.social
-    daily_cap: 5
+    # 12 a day, about 55 minutes apart: at 5 the X queue reached the 120-day
+    # slot horizon on 2026-12-04 (599 posts to 2027-04-02, 20-30 new a day).
+    daily_cap: 12
     min_days_between: 0
     # The bot link lives in the X profile, not in every post: X charges $0.20
     # for a post carrying a link against $0.015 for one without.
