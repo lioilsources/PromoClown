@@ -5,6 +5,7 @@
 //	promo-api check          validate config and reach Postiz and Telegram
 //	promo-api publish-once   one publisher pass, then exit
 //	promo-api sync-once      one Postiz status sync, then exit
+//	promo-api reschedule     spread posts stacked on one time over their day (--apply, --max N)
 //	promo-api backup         consistent SQLite snapshot into backups/, keeps 14
 //	promo-api healthcheck    exit 0 if the local /health answers
 package main
@@ -12,6 +13,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"log/slog"
@@ -235,8 +237,10 @@ func main() {
 		err = once(ctx, cfg, log, cmd)
 	case "backup":
 		err = backup(ctx, cfg)
+	case "reschedule":
+		err = reschedule(ctx, cfg, log, os.Args[2:], os.Stdout)
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q (serve, check, publish-once, sync-once, backup, healthcheck, version)\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q (serve, check, publish-once, sync-once, reschedule, backup, healthcheck, version)\n", cmd)
 		os.Exit(2)
 	}
 	if err != nil {
@@ -378,6 +382,83 @@ func once(ctx context.Context, cfg config, log *slog.Logger, cmd string) error {
 		return pub.PublishApproved(ctx)
 	}
 	return pub.Sync(ctx)
+}
+
+// reschedule spreads posts that were stacked on one time before the spreading
+// existed (see core.Schedule.Respread). Without --apply it only prints the
+// plan. With it, every move deletes the post in Postiz and creates it again at
+// the new time; the moves are not announced in Telegram.
+func reschedule(ctx context.Context, cfg config, log *slog.Logger, args []string, w io.Writer) error {
+	fs := flag.NewFlagSet("reschedule", flag.ContinueOnError)
+	apply := fs.Bool("apply", false, "move the posts; without it only the plan is printed")
+	max := fs.Int("max", 0, "move at most this many posts, earliest first (0 = all)")
+	// Postiz allows 90 POST /posts an hour per organisation (API_LIMIT) and
+	// the publisher needs some of them for fresh approvals.
+	perHour := fs.Int("per-hour", 60, "creates per hour, below Postiz's API_LIMIT of 90")
+	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || *perHour < 1 {
+		return errors.New("usage: promo-api reschedule [--apply] [--max N] [--per-hour N]")
+	}
+	svc, closeDB, err := open(cfg)
+	if err != nil {
+		return err
+	}
+	defer closeDB()
+	moves, err := svc.RespreadPlan(ctx)
+	if err != nil {
+		return err
+	}
+	if *max > 0 && len(moves) > *max {
+		moves = moves[:*max]
+	}
+	loc := cfg.schedule.Loc
+	for _, m := range moves {
+		note := ""
+		if m.Post.Status == model.StatusFailed {
+			note = " (recreate)"
+		}
+		fmt.Fprintf(w, "#%d %s/%s %s → %s%s\n", m.Post.ID, m.Post.Platform, m.Post.Account,
+			m.From.In(loc).Format("2006-01-02 15:04"), m.To.In(loc).Format("15:04"), note)
+	}
+	if !*apply {
+		fmt.Fprintf(w, "%d posts would move (dry run; --apply moves them)\n", len(moves))
+		return nil
+	}
+	pub := newPublisher(cfg, svc, log)
+	if pub == nil {
+		return errors.New("POSTIZ_API_URL and POSTIZ_API_KEY are required")
+	}
+	pace := time.Hour / time.Duration(*perHour)
+	moved, failed := 0, 0
+	for i, m := range moves {
+		if i > 0 {
+			select {
+			case <-ctx.Done():
+			case <-time.After(pace):
+			}
+		}
+		if ctx.Err() != nil {
+			break
+		}
+		if err := pub.Reschedule(ctx, m.Post, m.From, m.To); err != nil {
+			failed++
+			fmt.Fprintf(w, "#%d failed: %v\n", m.Post.ID, err)
+			// Over the hourly limit every next create fails too, and each
+			// failure is a Telegram message. Stop; a later run finishes it.
+			var pe *postiz.Error
+			if errors.As(err, &pe) && pe.Status == http.StatusTooManyRequests {
+				fmt.Fprintln(w, "postiz rate limit reached; run reschedule --apply again later")
+				break
+			}
+			continue
+		}
+		moved++
+		fmt.Fprintf(w, "#%d moved (%d/%d)\n", m.Post.ID, moved, len(moves))
+	}
+	fmt.Fprintf(w, "moved %d, failed %d of %d\n", moved, failed, len(moves))
+	if failed > 0 {
+		return fmt.Errorf("%d posts did not move", failed)
+	}
+	return ctx.Err()
 }
 
 // check is the deploy smoke test: config parses, the database opens and

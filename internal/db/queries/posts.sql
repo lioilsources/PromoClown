@@ -165,3 +165,22 @@ SELECT * FROM post_events WHERE notified = 0 ORDER BY id LIMIT 50;
 
 -- name: MarkEventNotified :exec
 UPDATE post_events SET notified = 1 WHERE id = ?;
+
+-- A reschedule whose create failed left the post failed and gone from
+-- Postiz; finishing it brings it back to scheduled.
+-- name: ListRescheduleFailed :many
+SELECT * FROM posts
+WHERE status = 'failed' AND error LIKE 'reschedule:%'
+ORDER BY scheduled_at, id;
+
+-- name: RescheduleScheduled :one
+UPDATE posts
+SET status = 'scheduled',
+    error = '',
+    postiz_post_id = sqlc.arg('postiz_post_id'),
+    postiz_group = sqlc.arg('postiz_group'),
+    scheduled_at = sqlc.arg('scheduled_at'),
+    updated_at = sqlc.arg('now')
+WHERE id = sqlc.arg('id')
+  AND (status = 'scheduled' OR (status = 'failed' AND error LIKE 'reschedule:%'))
+RETURNING *;

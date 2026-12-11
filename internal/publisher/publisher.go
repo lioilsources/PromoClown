@@ -261,15 +261,24 @@ func (p *Publisher) publish(ctx context.Context, post model.Post) error {
 		return p.svc.MarkScheduled(ctx, post.ID, existing.ID, existing.Group, at)
 	}
 
+	id, err := p.create(ctx, integration, post, at)
+	if err != nil {
+		return err
+	}
+	p.log.Info("scheduled in postiz", "post", post.ID, "postiz", id, "at", at.Format(time.RFC3339))
+	return p.svc.MarkScheduled(ctx, post.ID, id, "", at)
+}
+
+// create uploads the post's media and schedules it in Postiz at at.
+func (p *Publisher) create(ctx context.Context, integration string, post model.Post, at time.Time) (string, error) {
 	media := make([]postiz.Media, 0, len(post.MediaPaths))
 	for _, rel := range post.MediaPaths {
 		m, err := p.upload(ctx, rel)
 		if err != nil {
-			return fmt.Errorf("upload %s: %w", rel, err)
+			return "", fmt.Errorf("upload %s: %w", rel, err)
 		}
 		media = append(media, m)
 	}
-
 	created, err := p.pz.CreatePost(ctx, postiz.CreateRequest{
 		Type:      "schedule",
 		Date:      postiz.FormatDate(at),
@@ -282,13 +291,44 @@ func (p *Publisher) publish(ctx context.Context, post model.Post) error {
 		}},
 	})
 	if err != nil {
-		return err
+		return "", err
 	}
 	if len(created) == 0 || created[0].PostID == "" {
-		return errors.New("postiz returned no post id")
+		return "", errors.New("postiz returned no post id")
 	}
-	p.log.Info("scheduled in postiz", "post", post.ID, "postiz", created[0].PostID, "at", at.Format(time.RFC3339))
-	return p.svc.MarkScheduled(ctx, post.ID, created[0].PostID, "", at)
+	return created[0].PostID, nil
+}
+
+// Reschedule moves a post that is already scheduled in Postiz to another
+// time. Postiz cannot change a date, so the old post is deleted and a new one
+// created. Delete comes first: if the create then fails, the post is marked
+// failed and can be retried, where the other order could publish it twice.
+func (p *Publisher) Reschedule(ctx context.Context, post model.Post, from, at time.Time) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	integration, err := p.integrationFor(ctx, post.Platform, post.Account)
+	if err != nil {
+		return err
+	}
+	// A failed post here is one an earlier reschedule already deleted.
+	if post.PostizPostID != "" && post.Status != model.StatusFailed {
+		if err := p.dropOld(ctx, post.PostizPostID); err != nil {
+			return fmt.Errorf("delete postiz %s: %w", post.PostizPostID, err)
+		}
+	}
+	id, err := p.create(ctx, integration, post, at)
+	if err != nil {
+		if post.Status == model.StatusFailed {
+			return err // still failed, still waiting for the next run
+		}
+		if ferr := p.svc.MarkFailed(ctx, post.ID, "reschedule: "+err.Error(), core.ActorPublisher); ferr != nil {
+			p.log.Error("mark failed", "post", post.ID, "err", ferr)
+		}
+		return err
+	}
+	p.log.Info("rescheduled in postiz", "post", post.ID, "postiz", id, "from", from.Format(time.RFC3339), "at", at.Format(time.RFC3339))
+	return p.svc.Rescheduled(ctx, post.ID, id, "", from, at)
 }
 
 func (p *Publisher) upload(ctx context.Context, rel string) (postiz.Media, error) {

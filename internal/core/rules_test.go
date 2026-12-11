@@ -333,3 +333,72 @@ func TestContainsClaim(t *testing.T) {
 		}
 	}
 }
+
+// Posts approved before the spreading landed sit five on the window start;
+// Respread lays each such day out on the same grid NextSlot uses, keeps
+// spread days and today alone, and never moves a post to another day.
+func TestRespread(t *testing.T) {
+	loc, _ := time.LoadLocation("Europe/Prague")
+	s := Schedule{Loc: loc, WindowStart: 9 * time.Hour, WindowEnd: 20 * time.Hour, Lead: 10 * time.Minute}
+	at := func(v string) time.Time {
+		tm, err := time.ParseInLocation("2006-01-02 15:04", v, loc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tm.UTC()
+	}
+	now := at("2026-11-30 10:00")
+	var slots []Slot
+	id := int64(0)
+	add := func(v string) {
+		id++
+		slots = append(slots, Slot{PostID: id, ProjectID: 1, At: at(v)})
+	}
+	for range 5 {
+		add("2026-11-30 21:00") // today, after the window: not touched
+	}
+	for range 5 {
+		add("2026-12-01 09:00") // stacked: ids 6–10
+	}
+	for _, v := range []string{"09:00", "11:15", "13:30"} {
+		add("2026-12-02 " + v) // already spread: ids 11–13
+	}
+	add("2026-12-03 09:00") // stacked pair, one already on the grid
+	add("2026-12-03 09:00")
+	for _, v := range []string{"09:00", "09:00", "09:00", "11:15", "13:30"} {
+		add("2026-12-04 " + v) // the common case: ids 16–20, only 17 and 18 move
+	}
+
+	moves := s.Respread(slots, 5, now)
+	got := map[int64]string{}
+	for _, m := range moves {
+		got[m.PostID] = m.At.In(loc).Format("2006-01-02 15:04")
+	}
+	want := map[int64]string{
+		7: "2026-12-01 11:15", 8: "2026-12-01 13:30", 9: "2026-12-01 15:45", 10: "2026-12-01 18:00",
+		15: "2026-12-03 11:15",
+		17: "2026-12-04 15:45", 18: "2026-12-04 18:00",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("moves = %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("post %d → %s, want %s", k, got[k], v)
+		}
+	}
+
+	// The grid is the one fresh approvals land on: the next free slot after
+	// the respread day is one spacing after its last post.
+	var after []Slot
+	for _, sl := range slots {
+		if m, ok := got[sl.PostID]; ok {
+			tm, _ := time.ParseInLocation("2006-01-02 15:04", m, loc)
+			sl.At = tm.UTC()
+		}
+		after = append(after, sl)
+	}
+	if v := s.Violations(at("2026-12-01 18:00"), 2, Limits{PerDay: 5}, after); len(v) == 0 {
+		t.Errorf("a sixth post on a respread day should break the daily cap")
+	}
+}

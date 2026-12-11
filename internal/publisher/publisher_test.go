@@ -186,6 +186,65 @@ func TestPermanentErrorFailsPost(t *testing.T) {
 	}
 }
 
+// Reschedule replaces the Postiz post (delete, then create at the new time)
+// and records the move without a "scheduled" event, which Telegram announces.
+func TestReschedule(t *testing.T) {
+	ctx := context.Background()
+	svc, pub, fake, id := setup(t)
+	if err := pub.PublishApproved(ctx); err != nil {
+		t.Fatal(err)
+	}
+	post, _ := svc.GetPost(ctx, id)
+	from, _ := db.ParseTime(post.ScheduledAt)
+	to := from.Add(3 * time.Hour)
+
+	if err := pub.Reschedule(ctx, post, from, to); err != nil {
+		t.Fatal(err)
+	}
+	if len(fake.deleted) != 1 || fake.deleted[0] != "pz-1" || len(fake.created) != 2 {
+		t.Fatalf("deleted=%v created=%d, want the old post deleted and one new", fake.deleted, len(fake.created))
+	}
+	if got := fake.created[1].Date; got != postiz.FormatDate(to) {
+		t.Errorf("new post date = %s, want %s", got, postiz.FormatDate(to))
+	}
+	post, _ = svc.GetPost(ctx, id)
+	if post.Status != model.StatusScheduled || post.ScheduledAt != db.FormatTime(to) {
+		t.Fatalf("after reschedule: %+v", post)
+	}
+	events, _ := svc.PostEvents(ctx, id)
+	if last := events[len(events)-1]; last.Action != "rescheduled" {
+		t.Errorf("last event = %+v, want rescheduled", last)
+	}
+
+	// A create that fails after the delete leaves a failed post to retry,
+	// never a scheduled one pointing at nothing.
+	post, _ = svc.GetPost(ctx, id)
+	fake.failWith = http.StatusBadRequest
+	if err := pub.Reschedule(ctx, post, to, to.Add(time.Hour)); err == nil {
+		t.Fatal("want an error when Postiz refuses the new post")
+	}
+	post, _ = svc.GetPost(ctx, id)
+	if post.Status != model.StatusFailed {
+		t.Errorf("status = %s, want failed", post.Status)
+	}
+
+	// The next run finds it and creates it again without deleting anything:
+	// its old Postiz copy is already gone.
+	fake.failWith = 0
+	moves, err := svc.RespreadPlan(ctx)
+	if err != nil || len(moves) != 1 || moves[0].Post.ID != id || !moves[0].To.Equal(moves[0].From) {
+		t.Fatalf("plan = %+v, %v; want the stranded post, in place", moves, err)
+	}
+	deletes := len(fake.deleted)
+	if err := pub.Reschedule(ctx, moves[0].Post, moves[0].From, moves[0].To); err != nil {
+		t.Fatal(err)
+	}
+	post, _ = svc.GetPost(ctx, id)
+	if post.Status != model.StatusScheduled || post.Error != "" || len(fake.deleted) != deletes {
+		t.Errorf("after recovery: %+v, deletes %d → %d", post, deletes, len(fake.deleted))
+	}
+}
+
 func TestRescheduleReplacesPostizPost(t *testing.T) {
 	ctx := context.Background()
 	svc, pub, fake, id := setup(t)
