@@ -270,6 +270,14 @@ cron `promo weekly-plan` (Po 08:00) a `promo daily-digest` (19:00).
 `openclaw doctor --fix` zastaví gateway a ne vždy ho nastartuje; skript ho proto před
 `cron add` restartuje.
 
+Od 2026-12: `promo weekly-plan` je v OpenClaw vypnutý. Pevný cron padal na timeout,
+kdykoli spark-broker držel jiný profil než `llm`. Spouští ho user timer
+`promo-weekly-plan.timer` (Po 13:30) přes
+`sparkctl exec promoclown qwen36 … -- promo-cron-run "promo weekly-plan"`:
+broker počká na LLM, `promo-cron-run` pustí job a selže, když běh skončí chybou.
+Ručně: `systemctl --user start promo-weekly-plan.service`, log
+`journalctl --user -u promo-weekly-plan`.
+
 První reálný post (plán §9 bod 5), ručně nebo přes agenta („navrhni jeden Bluesky post pro Kirian"):
 
 ```bash

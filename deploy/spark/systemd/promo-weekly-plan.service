@@ -1,0 +1,15 @@
+[Unit]
+Description=PromoClown: the agent's weekly plan, with the LLM leased from spark-broker
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# OPENCLAW_GATEWAY_TOKEN for the openclaw CLI.
+EnvironmentFile=%h/.config/promoclown/openclaw.env
+Environment=SPARK_BROKER=http://127.0.0.1:8100 SPARK_SESSION=promo-weekly-plan
+# sparkctl waits until the llm profile is up, keeps the lease alive while the
+# agent works (3–5 drafts, usually under 20 min) and reports done/fail.
+ExecStart=%h/.local/bin/sparkctl exec promoclown qwen36 60 90 "promo weekly-plan" -- %h/.local/bin/promo-cron-run "promo weekly-plan"
+# The broker may queue the lease behind a long comfy or director job.
+TimeoutStartSec=12h
