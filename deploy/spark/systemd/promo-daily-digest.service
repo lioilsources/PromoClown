@@ -1,0 +1,15 @@
+[Unit]
+Description=PromoClown: the daily digest, with the LLM leased from spark-broker
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# OPENCLAW_GATEWAY_TOKEN for the openclaw CLI.
+EnvironmentFile=%h/.config/promoclown/openclaw.env
+Environment=SPARK_BROKER=http://127.0.0.1:8100 SPARK_SESSION=promo-daily-digest
+# sparkctl waits until the llm profile is up, keeps the lease alive while the
+# agent works (a short summary, a few minutes) and reports done/fail.
+ExecStart=%h/.local/bin/sparkctl exec promoclown qwen36 20 90 "promo daily-digest" -- %h/.local/bin/promo-cron-run "promo daily-digest"
+# The broker may queue the lease behind a long comfy or director job.
+TimeoutStartSec=6h

@@ -7,7 +7,8 @@
 # profile up. OpenClaw's own cron fires at a fixed time and timed out every
 # Monday since 2026-10-26 whenever another profile held the GPU, so the job
 # stays disabled in OpenClaw and a systemd timer runs it through
-# `sparkctl exec … qwen36 …` instead (promo-weekly-plan.service). A forced
+# `sparkctl exec … qwen36 …` instead (promo-weekly-plan.service,
+# promo-daily-digest.service). A forced
 # `cron run` runs disabled jobs too.
 #
 # Exits non-zero when the run ends in an error, so sparkctl reports a failure.

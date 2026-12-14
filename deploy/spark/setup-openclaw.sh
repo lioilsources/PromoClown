@@ -59,8 +59,9 @@ add_job "promo weekly-plan" \
     --message "$(cat "$cfg/cron/weekly-plan.md")" \
     --announce --channel telegram --to "$TELEGRAM_OWNER_ID"
 
+# Disabled for the same reason; promo-daily-digest.timer runs it.
 add_job "promo daily-digest" \
-    --cron "0 19 * * *" --tz Europe/Prague --exact \
+    --cron "0 19 * * *" --tz Europe/Prague --exact --disabled \
     --session isolated --light-context --agent main \
     --message "$(cat "$cfg/cron/daily-digest.md")" \
     --announce --channel telegram --to "$TELEGRAM_OWNER_ID"
