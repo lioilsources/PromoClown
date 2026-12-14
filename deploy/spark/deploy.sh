@@ -20,7 +20,7 @@ ssh "$host" 'mkdir -p ~/.local/bin ~/.openclaw/skills/promoclown ~/.openclaw/wor
     && chmod 700 ~/.config/promoclown'
 
 echo "==> CLIs → ~/.local/bin"
-rsync -a "$bins/" "$spark/promo-ingest" "$host:.local/bin/"
+rsync -a "$bins/" "$spark/promo-ingest" "$spark/promo-cron-run" "$host:.local/bin/"
 
 echo "==> skills → ~/.openclaw/skills/promoclown"
 rsync -a --delete "$repo/skills/" "$host:.openclaw/skills/promoclown/"
@@ -38,6 +38,7 @@ rsync -a "$spark/setup-openclaw.sh" "$spark/promo.env.example" "$spark/openclaw.
 echo "==> systemd user units"
 rsync -a "$spark/systemd/promo-refresh-projects.service" "$spark/systemd/promo-refresh-projects.timer" \
     "$spark/systemd/promo-tribute.service" "$spark/systemd/promo-tribute.timer" \
+    "$spark/systemd/promo-weekly-plan.service" "$spark/systemd/promo-weekly-plan.timer" \
     "$host:.config/systemd/user/"
 rsync -a "$spark/systemd/openclaw-gateway.service.d/" "$host:.config/systemd/user/openclaw-gateway.service.d/"
 
@@ -65,6 +66,7 @@ systemctl --user daemon-reload
 if grep -q '^PROMO_TOKEN=..*' "$cfg/promo.env"; then
     systemctl --user enable --now promo-refresh-projects.timer >/dev/null
     systemctl --user enable --now promo-tribute.timer >/dev/null
+    systemctl --user enable --now promo-weekly-plan.timer >/dev/null
     if systemctl --user start promo-refresh-projects.service; then
         echo "PROJECTS.md refreshed"
     else

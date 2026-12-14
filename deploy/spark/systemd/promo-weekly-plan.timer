@@ -1,0 +1,10 @@
+[Unit]
+Description=PromoClown: queue the weekly plan every Monday afternoon
+
+[Timer]
+# Monday 13:30 as before; the broker decides when the LLM is actually up.
+OnCalendar=Mon *-*-* 13:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

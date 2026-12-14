@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Run one OpenClaw cron job by name now and wait for it to finish.
+#
+#   promo-cron-run "promo weekly-plan"
+#
+# The agent's model (qwen36) only answers while spark-broker has the llm
+# profile up. OpenClaw's own cron fires at a fixed time and timed out every
+# Monday since 2026-10-26 whenever another profile held the GPU, so the job
+# stays disabled in OpenClaw and a systemd timer runs it through
+# `sparkctl exec … qwen36 …` instead (promo-weekly-plan.service). A forced
+# `cron run` runs disabled jobs too.
+#
+# Exits non-zero when the run ends in an error, so sparkctl reports a failure.
+set -euo pipefail
+
+name=${1:?usage: promo-cron-run <job name>}
+export PATH="$HOME/.local/bin:$HOME/.openclaw/bin:$PATH"
+
+job() { # job <jq filter>: apply the filter to the job called $name
+    openclaw cron list --all --json | jq -r --arg n "$name" "(.jobs // .)[] | select(.name == \$n) | $1"
+}
+
+id=$(job .id)
+if [ -z "$id" ]; then
+    echo "promo-cron-run: no OpenClaw cron job named '$name'" >&2
+    exit 1
+fi
+
+before=$(job '.state.lastRunAtMs // 0')
+openclaw cron run "$id" --wait --wait-timeout 50m --timeout 60000
+
+status=$(job '.state.lastStatus // "unknown"')
+after=$(job '.state.lastRunAtMs // 0')
+if [ "$after" = "$before" ]; then
+    echo "promo-cron-run: '$name' did not record a new run" >&2
+    exit 1
+fi
+if [ "$status" != "ok" ]; then
+    echo "promo-cron-run: '$name' ended $status: $(job '.state.lastError // ""')" >&2
+    exit 1
+fi
+echo "promo-cron-run: '$name' ok"
