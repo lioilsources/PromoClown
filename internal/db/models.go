@@ -84,6 +84,7 @@ type Project struct {
 	DailyCap        int64
 	MinDaysBetween  int64
 	LinkInProfile   bool
+	DailyCaps       string
 }
 
 type Review struct {

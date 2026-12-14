@@ -1203,6 +1203,63 @@ func (q *Queries) SetPostNotified(ctx context.Context, arg SetPostNotifiedParams
 	return err
 }
 
+const trimPost = `-- name: TrimPost :one
+UPDATE posts
+SET status = 'rejected',
+    error = ?1,
+    updated_at = ?2
+WHERE id = ?3 AND status = ?4
+RETURNING id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account
+`
+
+type TrimPostParams struct {
+	Reason string
+	Now    string
+	ID     int64
+	Status string
+}
+
+// A post over its account's daily cap is dropped from the queue. The status
+// must still be the one the plan saw: an approved post the publisher handed
+// to Postiz meanwhile is left for the next run, which deletes it there first.
+func (q *Queries) TrimPost(ctx context.Context, arg TrimPostParams) (Post, error) {
+	row := q.db.QueryRowContext(ctx, trimPost,
+		arg.Reason,
+		arg.Now,
+		arg.ID,
+		arg.Status,
+	)
+	var i Post
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.Platform,
+		&i.Kind,
+		&i.Title,
+		&i.Text,
+		&i.MediaPaths,
+		&i.ReplyToUrl,
+		&i.Warnings,
+		&i.Status,
+		&i.Revision,
+		&i.CreatedBy,
+		&i.PostizPostID,
+		&i.PostizGroup,
+		&i.ReleaseUrl,
+		&i.Error,
+		&i.ScheduledAt,
+		&i.PublishedAt,
+		&i.ApprovedAt,
+		&i.ApprovedBy,
+		&i.TelegramMsgID,
+		&i.NotifiedRevision,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Account,
+	)
+	return i, err
+}
+
 const updateDraftContent = `-- name: UpdateDraftContent :one
 UPDATE posts
 SET text = ?1,

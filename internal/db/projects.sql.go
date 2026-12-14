@@ -11,7 +11,7 @@ import (
 )
 
 const findProjectByAppID = `-- name: FindProjectByAppID :one
-SELECT id, slug, name, tagline, audience, tags, hooks, forbidden_claims, website_url, store_ios_url, store_android_url, ios_app_id, android_package, assets_dir, status, created_at, updated_at, postiz_accounts, daily_cap, min_days_between, link_in_profile FROM projects
+SELECT id, slug, name, tagline, audience, tags, hooks, forbidden_claims, website_url, store_ios_url, store_android_url, ios_app_id, android_package, assets_dir, status, created_at, updated_at, postiz_accounts, daily_cap, min_days_between, link_in_profile, daily_caps FROM projects
 WHERE (ios_app_id != '' AND ios_app_id = ?1)
    OR (android_package != '' AND android_package = ?1)
 LIMIT 1
@@ -42,12 +42,13 @@ func (q *Queries) FindProjectByAppID(ctx context.Context, appID string) (Project
 		&i.DailyCap,
 		&i.MinDaysBetween,
 		&i.LinkInProfile,
+		&i.DailyCaps,
 	)
 	return i, err
 }
 
 const getProjectByID = `-- name: GetProjectByID :one
-SELECT id, slug, name, tagline, audience, tags, hooks, forbidden_claims, website_url, store_ios_url, store_android_url, ios_app_id, android_package, assets_dir, status, created_at, updated_at, postiz_accounts, daily_cap, min_days_between, link_in_profile FROM projects WHERE id = ?
+SELECT id, slug, name, tagline, audience, tags, hooks, forbidden_claims, website_url, store_ios_url, store_android_url, ios_app_id, android_package, assets_dir, status, created_at, updated_at, postiz_accounts, daily_cap, min_days_between, link_in_profile, daily_caps FROM projects WHERE id = ?
 `
 
 func (q *Queries) GetProjectByID(ctx context.Context, id int64) (Project, error) {
@@ -75,12 +76,13 @@ func (q *Queries) GetProjectByID(ctx context.Context, id int64) (Project, error)
 		&i.DailyCap,
 		&i.MinDaysBetween,
 		&i.LinkInProfile,
+		&i.DailyCaps,
 	)
 	return i, err
 }
 
 const getProjectBySlug = `-- name: GetProjectBySlug :one
-SELECT id, slug, name, tagline, audience, tags, hooks, forbidden_claims, website_url, store_ios_url, store_android_url, ios_app_id, android_package, assets_dir, status, created_at, updated_at, postiz_accounts, daily_cap, min_days_between, link_in_profile FROM projects WHERE slug = ?
+SELECT id, slug, name, tagline, audience, tags, hooks, forbidden_claims, website_url, store_ios_url, store_android_url, ios_app_id, android_package, assets_dir, status, created_at, updated_at, postiz_accounts, daily_cap, min_days_between, link_in_profile, daily_caps FROM projects WHERE slug = ?
 `
 
 func (q *Queries) GetProjectBySlug(ctx context.Context, slug string) (Project, error) {
@@ -108,12 +110,13 @@ func (q *Queries) GetProjectBySlug(ctx context.Context, slug string) (Project, e
 		&i.DailyCap,
 		&i.MinDaysBetween,
 		&i.LinkInProfile,
+		&i.DailyCaps,
 	)
 	return i, err
 }
 
 const listProjects = `-- name: ListProjects :many
-SELECT id, slug, name, tagline, audience, tags, hooks, forbidden_claims, website_url, store_ios_url, store_android_url, ios_app_id, android_package, assets_dir, status, created_at, updated_at, postiz_accounts, daily_cap, min_days_between, link_in_profile FROM projects
+SELECT id, slug, name, tagline, audience, tags, hooks, forbidden_claims, website_url, store_ios_url, store_android_url, ios_app_id, android_package, assets_dir, status, created_at, updated_at, postiz_accounts, daily_cap, min_days_between, link_in_profile, daily_caps FROM projects
 WHERE CAST(?1 AS TEXT) IS NULL OR status = CAST(?1 AS TEXT)
 ORDER BY name
 `
@@ -149,6 +152,7 @@ func (q *Queries) ListProjects(ctx context.Context, status sql.NullString) ([]Pr
 			&i.DailyCap,
 			&i.MinDaysBetween,
 			&i.LinkInProfile,
+			&i.DailyCaps,
 		); err != nil {
 			return nil, err
 		}
@@ -167,14 +171,14 @@ const upsertProject = `-- name: UpsertProject :one
 INSERT INTO projects (
     slug, name, tagline, audience, tags, hooks, forbidden_claims, website_url,
     store_ios_url, store_android_url, ios_app_id, android_package, assets_dir,
-    postiz_accounts, daily_cap, min_days_between, link_in_profile, status, created_at, updated_at
+    postiz_accounts, daily_cap, daily_caps, min_days_between, link_in_profile, status, created_at, updated_at
 ) VALUES (
     ?1, ?2, ?3, ?4,
     ?5, ?6, ?7, ?8,
     ?9, ?10, ?11,
     ?12, ?13, ?14,
-    ?15, ?16, ?17, ?18,
-    ?19, ?19
+    ?15, ?16, ?17, ?18, ?19,
+    ?20, ?20
 )
 ON CONFLICT (slug) DO UPDATE SET
     name              = excluded.name,
@@ -191,11 +195,12 @@ ON CONFLICT (slug) DO UPDATE SET
     assets_dir        = excluded.assets_dir,
     postiz_accounts   = excluded.postiz_accounts,
     daily_cap         = excluded.daily_cap,
+    daily_caps        = excluded.daily_caps,
     min_days_between  = excluded.min_days_between,
     link_in_profile   = excluded.link_in_profile,
     status            = excluded.status,
     updated_at        = excluded.updated_at
-RETURNING id, slug, name, tagline, audience, tags, hooks, forbidden_claims, website_url, store_ios_url, store_android_url, ios_app_id, android_package, assets_dir, status, created_at, updated_at, postiz_accounts, daily_cap, min_days_between, link_in_profile
+RETURNING id, slug, name, tagline, audience, tags, hooks, forbidden_claims, website_url, store_ios_url, store_android_url, ios_app_id, android_package, assets_dir, status, created_at, updated_at, postiz_accounts, daily_cap, min_days_between, link_in_profile, daily_caps
 `
 
 type UpsertProjectParams struct {
@@ -214,6 +219,7 @@ type UpsertProjectParams struct {
 	AssetsDir       string
 	PostizAccounts  string
 	DailyCap        int64
+	DailyCaps       string
 	MinDaysBetween  int64
 	LinkInProfile   bool
 	Status          string
@@ -237,6 +243,7 @@ func (q *Queries) UpsertProject(ctx context.Context, arg UpsertProjectParams) (P
 		arg.AssetsDir,
 		arg.PostizAccounts,
 		arg.DailyCap,
+		arg.DailyCaps,
 		arg.MinDaysBetween,
 		arg.LinkInProfile,
 		arg.Status,
@@ -265,6 +272,7 @@ func (q *Queries) UpsertProject(ctx context.Context, arg UpsertProjectParams) (P
 		&i.DailyCap,
 		&i.MinDaysBetween,
 		&i.LinkInProfile,
+		&i.DailyCaps,
 	)
 	return i, err
 }

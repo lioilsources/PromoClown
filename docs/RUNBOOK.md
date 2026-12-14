@@ -371,5 +371,6 @@ Kirianovi na jeho vlastním X účtu nic neblokují.
 | Post `failed` s chybou uploadu médií | Access bypass pro `/uploads/*` chybí; `retry <id>` |
 | `no enabled bluesky channel in Postiz` | Kanál v Postizu odpojený nebo vypnutý |
 | Několik postů jednoho účtu vyšlo naráz (vždy na začátku okna) | Byly schválené před rozprostřením slotů (02f1ec6, 17. 11. 2026). `joda$ docker compose exec promo-api promo-api reschedule` ukáže plán, `… reschedule --apply` je rozprostře v rámci téhož dne (Postiz neumí změnit datum, post se smaže a založí znovu; do Telegramu nic nechodí). Před tím `promo-api backup` |
+| Fronta má víc postů na den, než dovoluje limit (`daily_caps`, např. X 3 denně) | `joda$ docker compose exec promo-api promo-api trim` ukáže, kolik postů je nad limit; `… trim --apply` je zahodí: naplánované smaže v Postizu a všechny dá do `rejected` („trimmed: over the daily cap“). Z každého dne nechá posty nejblíž mřížce limitu (9:00, 12:40, 16:20), dnešek nemění, do Telegramu nic nechodí. Před tím `promo-api backup` |
 | `reddit-monitor`: 401/403 | Přístup k Reddit API ještě není schválený |
 | Heartbeat mlčí | Mimo 07:30–22:30, nebo není co hlásit (`NO_REPLY`); `openclaw system heartbeat last` |
