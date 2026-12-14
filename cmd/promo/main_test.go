@@ -145,6 +145,10 @@ func TestParseFlagsInterspersed(t *testing.T) {
 		t.Fatal("missing token should fail")
 	}
 	t.Setenv("PROMO_TOKEN", "x")
+	if r = promo(t, "", "posts", "show"); r.code != 1 || !strings.Contains(r.stderr, "PROMO_API_URL") {
+		t.Fatalf("missing api url: %+v", r)
+	}
+	t.Setenv("PROMO_API_URL", "http://127.0.0.1:1")
 	if r = promo(t, "", "posts", "list", "--bogus"); r.code != 1 || !strings.Contains(r.stderr, "unknown flag") {
 		t.Fatalf("unknown flag: %+v", r)
 	}

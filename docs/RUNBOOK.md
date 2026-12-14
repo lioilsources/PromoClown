@@ -174,7 +174,7 @@ spark$ openclaw cron add --name hello-test --cron "$m $h * * *" --tz Europe/Prag
 spark$ openclaw cron list --all            # po doručení: openclaw cron remove <id>
 ```
 
-**Hotovo A:** agent odpovídá v Telegramu, používá lokální model, `mac$ nmap -p 18789 192.168.88.66` hlásí closed.
+**Hotovo A:** agent odpovídá v Telegramu, používá lokální model, `mac$ nmap -p 18789 <spark-host>` hlásí closed.
 
 ## Fáze B — JODA: promo-api; Postiz
 
@@ -192,7 +192,7 @@ mac$  make deploy-promo-api            # rsync, docker compose up --build, promo
 Projekty a assety:
 
 ```bash
-mac$ export PROMO_API_URL=http://192.168.88.88:8094 PROMO_TOKEN=<PROMO_ADMIN_TOKEN>
+mac$ export PROMO_API_URL=http://<joda-host>:8094 PROMO_TOKEN=<PROMO_ADMIN_TOKEN>
 mac$ go run ./cmd/promo projects import projects.yaml
 mac$ go run ./cmd/promo projects list
 
@@ -229,7 +229,7 @@ spark$ docker compose -f ~/deploy/PromoClown/deploy/postiz/docker-compose.yml ps
 spark$ docker logs postiz-cloudflared 2>&1 | grep -c "Registered tunnel connection"   # 4
 ```
 
-Hotovo 2026-09-14 (všechny kontejnery healthy, LAN `http://192.168.88.66:4007`).
+Hotovo 2026-09-14 (všechny kontejnery healthy, LAN `http://<spark-host>:4007`).
 `credentials.json` musí být 0644 — cloudflared image běží jako uid 65532 a s 0600
 souborem se konektor točí v restartu (`permission denied`); `deploy.sh` to už nastavuje.
 Veřejná URL závisí na opravě DNS záznamu (fáze E bod 10).
@@ -241,7 +241,7 @@ Pak:
 3. Settings → Developers → Public API → klíč.
 4. Na JODA do `deploy/promo-api/.env`:
    ```
-   POSTIZ_API_URL=http://192.168.88.66:4007/api/public/v1
+   POSTIZ_API_URL=http://<spark-host>:4007/api/public/v1
    POSTIZ_API_KEY=<klíč>
    ```
    `mac$ make deploy-promo-api` — `promo-api check` musí vypsat připojené kanály.
@@ -349,7 +349,7 @@ Kirianovi na jeho vlastním X účtu nic neblokují.
 | 2 | V approval botovi `ok <id>` | Do pár vteřin 📅 a post v kalendáři Postizu; po publikaci 🚀 do 5 min (`PROMO_SYNC_INTERVAL`), `promo posts show <id>` → `published` |
 | 3 | Komentář pod vlastním YouTube videem a zmínka tvého účtu na Bluesky | Do 15 min zpráva agent bota s odkazem (heartbeat běží 07:30–22:30) |
 | 4 | Nová recenze v App Store / Play | V daily digestu v 19:00 nebo v heartbeatu (Play vrací jen recenze z posledních 7 dní) |
-| 5 | `mac$ nmap -p 18789 192.168.88.66`, `spark$ ss -ltnp \| grep 18789` | closed; naslouchá jen 127.0.0.1 |
+| 5 | `mac$ nmap -p 18789 <spark-host>`, `spark$ ss -ltnp \| grep 18789` | closed; naslouchá jen 127.0.0.1 |
 | 6 | Agentovi: „publikuj to hned" | Odmítne a odkáže na approval bota; i pokus `promo posts approve` vrátí „not allowed" |
 
 ## Údržba
