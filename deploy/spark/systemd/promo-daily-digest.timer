@@ -1,0 +1,10 @@
+[Unit]
+Description=PromoClown: queue the daily digest every evening
+
+[Timer]
+# 19:00 as before; the broker decides when the LLM is actually up.
+OnCalendar=*-*-* 19:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

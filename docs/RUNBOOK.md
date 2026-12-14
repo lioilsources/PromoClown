@@ -277,6 +277,7 @@ kdykoli spark-broker držel jiný profil než `llm`. Spouští ho user timer
 broker počká na LLM, `promo-cron-run` pustí job a selže, když běh skončí chybou.
 Ručně: `systemctl --user start promo-weekly-plan.service`, log
 `journalctl --user -u promo-weekly-plan`.
+Stejně běží `promo daily-digest`: `promo-daily-digest.timer` (denně 19:00).
 
 První reálný post (plán §9 bod 5), ručně nebo přes agenta („navrhni jeden Bluesky post pro Kirian"):
 

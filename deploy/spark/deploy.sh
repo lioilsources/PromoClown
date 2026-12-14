@@ -39,6 +39,7 @@ echo "==> systemd user units"
 rsync -a "$spark/systemd/promo-refresh-projects.service" "$spark/systemd/promo-refresh-projects.timer" \
     "$spark/systemd/promo-tribute.service" "$spark/systemd/promo-tribute.timer" \
     "$spark/systemd/promo-weekly-plan.service" "$spark/systemd/promo-weekly-plan.timer" \
+    "$spark/systemd/promo-daily-digest.service" "$spark/systemd/promo-daily-digest.timer" \
     "$host:.config/systemd/user/"
 rsync -a "$spark/systemd/openclaw-gateway.service.d/" "$host:.config/systemd/user/openclaw-gateway.service.d/"
 
@@ -67,6 +68,7 @@ if grep -q '^PROMO_TOKEN=..*' "$cfg/promo.env"; then
     systemctl --user enable --now promo-refresh-projects.timer >/dev/null
     systemctl --user enable --now promo-tribute.timer >/dev/null
     systemctl --user enable --now promo-weekly-plan.timer >/dev/null
+    systemctl --user enable --now promo-daily-digest.timer >/dev/null
     if systemctl --user start promo-refresh-projects.service; then
         echo "PROJECTS.md refreshed"
     else
