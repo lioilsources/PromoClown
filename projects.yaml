@@ -49,6 +49,10 @@ projects:
     # 12 a day, about 55 minutes apart: at 5 the X queue reached the 120-day
     # slot horizon on 2026-12-04 (599 posts to 2027-04-02, 20-30 new a day).
     daily_cap: 12
+    # X bills every post, so it gets at most 3 a day (2026-12-14); Bluesky
+    # keeps 12. `promo-api trim --apply` drops what the queue holds above it.
+    daily_caps:
+      x: 3
     min_days_between: 0
     # The bot link lives in the X profile, not in every post: X charges $0.20
     # for a post carrying a link against $0.015 for one without.

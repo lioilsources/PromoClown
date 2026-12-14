@@ -45,6 +45,9 @@ type Project struct {
 	// DailyCap is how many posts this project may put on one account in a day;
 	// zero means the default of one.
 	DailyCap int `json:"daily_cap,omitempty" yaml:"daily_cap"`
+	// DailyCaps overrides DailyCap on one platform ("x": 3): X bills every
+	// post, Bluesky does not.
+	DailyCaps map[string]int `json:"daily_caps,omitempty" yaml:"daily_caps"`
 	// MinDaysBetween is the gap between two of this project's posts on the same
 	// platform. It is a pointer because zero is a real answer — tributes credit
 	// a different artist every time and need no gap — and has to be told apart
@@ -54,7 +57,7 @@ type Project struct {
 	// post without a link is not a mistake worth warning about.
 	LinkInProfile bool   `json:"link_in_profile,omitempty" yaml:"link_in_profile"`
 	Status        string `json:"status,omitempty" yaml:"status"`
-	UpdatedAt      string `json:"updated_at,omitempty" yaml:"-"`
+	UpdatedAt     string `json:"updated_at,omitempty" yaml:"-"`
 }
 
 // Account is the Postiz channel this project posts to on the platform, empty

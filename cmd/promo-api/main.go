@@ -6,6 +6,7 @@
 //	promo-api publish-once   one publisher pass, then exit
 //	promo-api sync-once      one Postiz status sync, then exit
 //	promo-api reschedule     spread posts stacked on one time over their day (--apply, --max N)
+//	promo-api trim           drop queued posts over the daily cap (--platform x, --apply)
 //	promo-api backup         consistent SQLite snapshot into backups/, keeps 14
 //	promo-api healthcheck    exit 0 if the local /health answers
 package main
@@ -239,8 +240,10 @@ func main() {
 		err = backup(ctx, cfg)
 	case "reschedule":
 		err = reschedule(ctx, cfg, log, os.Args[2:], os.Stdout)
+	case "trim":
+		err = trim(ctx, cfg, log, os.Args[2:], os.Stdout)
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q (serve, check, publish-once, sync-once, reschedule, backup, healthcheck, version)\n", cmd)
+		fmt.Fprintf(os.Stderr, "unknown command %q (serve, check, publish-once, sync-once, reschedule, trim, backup, healthcheck, version)\n", cmd)
 		os.Exit(2)
 	}
 	if err != nil {
@@ -457,6 +460,67 @@ func reschedule(ctx context.Context, cfg config, log *slog.Logger, args []string
 	fmt.Fprintf(w, "moved %d, failed %d of %d\n", moved, failed, len(moves))
 	if failed > 0 {
 		return fmt.Errorf("%d posts did not move", failed)
+	}
+	return ctx.Err()
+}
+
+// trim drops the approved and scheduled posts on one platform that exceed
+// their account's daily cap (core.Schedule.OverCap). Without --apply it only
+// prints the plan. With it, a scheduled post is deleted in Postiz and every
+// dropped post becomes rejected; nothing is announced in Telegram.
+func trim(ctx context.Context, cfg config, log *slog.Logger, args []string, w io.Writer) error {
+	fs := flag.NewFlagSet("trim", flag.ContinueOnError)
+	platform := fs.String("platform", model.PlatformX, "platform to trim")
+	apply := fs.Bool("apply", false, "drop the posts; without it only the plan is printed")
+	if err := fs.Parse(args); err != nil || fs.NArg() > 0 {
+		return errors.New("usage: promo-api trim [--platform x] [--apply]")
+	}
+	svc, closeDB, err := open(cfg)
+	if err != nil {
+		return err
+	}
+	defer closeDB()
+	posts, err := svc.TrimPlan(ctx, *platform)
+	if err != nil {
+		return err
+	}
+	loc := cfg.schedule.Loc
+	perDay := map[string]int{}
+	var days []string
+	for _, p := range posts {
+		at, _ := db.ParseTime(p.ScheduledAt)
+		d := at.In(loc).Format("2006-01-02")
+		if _, ok := perDay[d]; !ok {
+			days = append(days, d)
+		}
+		perDay[d]++
+	}
+	if len(days) > 0 {
+		fmt.Fprintf(w, "%s … %s: %d days over the cap\n", days[0], days[len(days)-1], len(days))
+	}
+	if !*apply {
+		fmt.Fprintf(w, "%d %s posts would be dropped (dry run; --apply drops them)\n", len(posts), *platform)
+		return nil
+	}
+	pub := newPublisher(cfg, svc, log)
+	if pub == nil {
+		return errors.New("POSTIZ_API_URL and POSTIZ_API_KEY are required")
+	}
+	dropped, failed := 0, 0
+	for _, p := range posts {
+		if ctx.Err() != nil {
+			break
+		}
+		if err := pub.Trim(ctx, p); err != nil {
+			failed++
+			fmt.Fprintf(w, "#%d failed: %v\n", p.ID, err)
+			continue
+		}
+		dropped++
+	}
+	fmt.Fprintf(w, "dropped %d, failed %d of %d\n", dropped, failed, len(posts))
+	if failed > 0 {
+		return fmt.Errorf("%d posts were not dropped; run trim --apply again", failed)
 	}
 	return ctx.Err()
 }

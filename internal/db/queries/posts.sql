@@ -184,3 +184,14 @@ SET status = 'scheduled',
 WHERE id = sqlc.arg('id')
   AND (status = 'scheduled' OR (status = 'failed' AND error LIKE 'reschedule:%'))
 RETURNING *;
+
+-- name: TrimPost :one
+-- A post over its account's daily cap is dropped from the queue. The status
+-- must still be the one the plan saw: an approved post the publisher handed
+-- to Postiz meanwhile is left for the next run, which deletes it there first.
+UPDATE posts
+SET status = 'rejected',
+    error = sqlc.arg('reason'),
+    updated_at = sqlc.arg('now')
+WHERE id = sqlc.arg('id') AND status = sqlc.arg('status')
+RETURNING *;

@@ -331,6 +331,24 @@ func (p *Publisher) Reschedule(ctx context.Context, post model.Post, from, at ti
 	return p.svc.Rescheduled(ctx, post.ID, id, "", from, at)
 }
 
+// Trim drops a post that is over its account's daily cap: a scheduled one is
+// deleted in Postiz first, so it cannot go out after it was recorded as
+// dropped. An approved post never reached Postiz.
+func (p *Publisher) Trim(ctx context.Context, post model.Post) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if post.Status == model.StatusScheduled && post.PostizPostID != "" {
+		if err := p.dropOld(ctx, post.PostizPostID); err != nil {
+			return fmt.Errorf("delete postiz %s: %w", post.PostizPostID, err)
+		}
+	}
+	if err := p.svc.Trimmed(ctx, post.ID, post.Status); err != nil {
+		return err
+	}
+	p.log.Info("trimmed", "post", post.ID, "postiz", post.PostizPostID, "at", post.ScheduledAt)
+	return nil
+}
+
 func (p *Publisher) upload(ctx context.Context, rel string) (postiz.Media, error) {
 	path, err := p.svc.AssetPath(rel)
 	if err != nil {

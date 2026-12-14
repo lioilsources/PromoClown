@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -166,6 +167,14 @@ func (s *Service) UpsertProject(ctx context.Context, p model.Project) (model.Pro
 	if *p.MinDaysBetween < 0 {
 		problems = append(problems, "min_days_between cannot be negative")
 	}
+	for platform, n := range p.DailyCaps {
+		if !contains(model.Platforms, platform) {
+			problems = append(problems, fmt.Sprintf("daily_caps has unknown platform %q", platform))
+		}
+		if n < 1 {
+			problems = append(problems, fmt.Sprintf("daily_caps.%s must be at least 1", platform))
+		}
+	}
 	for platform := range p.PostizAccounts {
 		if !contains(model.Platforms, platform) {
 			problems = append(problems, fmt.Sprintf("postiz_accounts has unknown platform %q", platform))
@@ -190,6 +199,7 @@ func (s *Service) UpsertProject(ctx context.Context, p model.Project) (model.Pro
 		AssetsDir:       p.AssetsDir,
 		PostizAccounts:  formatAccounts(p.PostizAccounts),
 		DailyCap:        int64(p.DailyCap),
+		DailyCaps:       formatCaps(p.DailyCaps),
 		MinDaysBetween:  int64(*p.MinDaysBetween),
 		LinkInProfile:   p.LinkInProfile,
 		Status:          p.Status,
@@ -590,7 +600,7 @@ func (s *Service) slotFor(ctx context.Context, q *db.Queries, post db.Post, requ
 	if err != nil {
 		return sql.NullString{}, nil, err
 	}
-	lim := limitsOf(proj)
+	lim := limitsOf(proj, post.Platform)
 	sched := s.cfg.Schedule
 	if requested == "" {
 		at, err := sched.NextSlot(s.now(), post.ProjectID, lim, committed)
@@ -824,7 +834,7 @@ func (s *Service) RespreadPlan(ctx context.Context) ([]Move, error) {
 			keys = append(keys, k)
 		}
 		groups[k] = append(groups[k], Slot{PostID: r.ID, ProjectID: r.ProjectID, At: at})
-		perDay[k] = max(perDay[k], limitsOf(proj).perDay())
+		perDay[k] = max(perDay[k], limitsOf(proj, k.platform).perDay())
 		byID[r.ID] = posts[i]
 	}
 	now := s.now()
@@ -1243,7 +1253,7 @@ func projectModel(r db.Project) model.Project {
 		Tags: splitComma(r.Tags), Hooks: splitLines(r.Hooks), ForbiddenClaims: splitLines(r.ForbiddenClaims),
 		WebsiteURL: r.WebsiteUrl, StoreIOSURL: r.StoreIosUrl, StoreAndroidURL: r.StoreAndroidUrl,
 		IOSAppID: r.IosAppID, AndroidPackage: r.AndroidPackage, AssetsDir: r.AssetsDir,
-		PostizAccounts: parseAccounts(r.PostizAccounts), DailyCap: int(r.DailyCap),
+		PostizAccounts: parseAccounts(r.PostizAccounts), DailyCap: int(r.DailyCap), DailyCaps: parseCaps(r.DailyCaps),
 		MinDaysBetween: intPtr(int(r.MinDaysBetween)), LinkInProfile: r.LinkInProfile,
 		Status: r.Status, UpdatedAt: r.UpdatedAt,
 	}
@@ -1282,6 +1292,28 @@ func parseAccounts(v string) map[string]string {
 	return out
 }
 
+// parseCaps reads daily_caps ("x=3" lines); malformed lines are skipped.
+func parseCaps(v string) map[string]int {
+	var out map[string]int
+	for k, val := range parseAccounts(v) {
+		if n, err := strconv.Atoi(val); err == nil && n > 0 {
+			if out == nil {
+				out = map[string]int{}
+			}
+			out[k] = n
+		}
+	}
+	return out
+}
+
+func formatCaps(m map[string]int) string {
+	s := make(map[string]string, len(m))
+	for k, n := range m {
+		s[k] = strconv.Itoa(n)
+	}
+	return formatAccounts(s)
+}
+
 func formatAccounts(m map[string]string) string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
@@ -1301,8 +1333,12 @@ func accountFor(p db.Project, platform string) string {
 	return parseAccounts(p.PostizAccounts)[platform]
 }
 
-func limitsOf(p db.Project) Limits {
+// limitsOf gives the frequency rules of project p on platform.
+func limitsOf(p db.Project, platform string) Limits {
 	lim := Limits{PerDay: int(p.DailyCap), Gap: time.Duration(p.MinDaysBetween) * 24 * time.Hour}
+	if n, ok := parseCaps(p.DailyCaps)[platform]; ok {
+		lim.PerDay = n
+	}
 	if lim.PerDay < 1 {
 		lim.PerDay = DefaultLimits.PerDay
 	}
