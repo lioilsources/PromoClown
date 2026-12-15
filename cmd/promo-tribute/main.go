@@ -121,7 +121,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "promo-tribute: PROMO_TOKEN is not set")
 		return 2
 	}
-	api := client.New(envOr("PROMO_API_URL", "http://192.168.88.88:8094"), token)
+	apiURL := os.Getenv("PROMO_API_URL")
+	if apiURL == "" {
+		fmt.Fprintln(stderr, "promo-tribute: PROMO_API_URL is not set (see deploy/spark/promo.env.example)")
+		return 2
+	}
+	api := client.New(apiURL, token)
 
 	w := &worker{
 		api:      api,

@@ -85,7 +85,12 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		fmt.Fprintln(stderr, "promo: PROMO_TOKEN is not set")
 		return 1
 	}
-	a.api = client.New(envOr("PROMO_API_URL", "http://192.168.88.88:8094"), token)
+	apiURL := os.Getenv("PROMO_API_URL")
+	if apiURL == "" {
+		fmt.Fprintln(stderr, "promo: PROMO_API_URL is not set (see deploy/spark/promo.env.example)")
+		return 1
+	}
+	a.api = client.New(apiURL, token)
 	a.api.Actor = envOr("PROMO_ACTOR", "cli")
 
 	var err error

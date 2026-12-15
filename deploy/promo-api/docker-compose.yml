@@ -27,7 +27,7 @@ services:
     ports:
       # LAN only. Snap Docker publishes around ufw, so the bind address is the
       # actual restriction. The Spark agent calls http://<joda-host>:8094.
-      - "${PROMO_BIND:-192.168.88.88}:8094:8094"
+      - "${PROMO_BIND:?PROMO_BIND is not set, see .env.example}:8094:8094"
     mem_limit: 256m
     logging:
       driver: json-file
