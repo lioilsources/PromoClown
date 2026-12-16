@@ -242,3 +242,26 @@ projects:
       - coming soon
       - next app
       - lifetime deal
+
+  # Not in the stores yet, but promoted already as "coming soon" (Olin
+  # 2026-12-15); add the store links on release. forbidden_claims keep it honest.
+  # Gameplay videos come from Alchymio bin/record_video.py.
+  - slug: chemomat
+    name: ChemoMat
+    status: active
+    tagline: Real chemistry as a game — a lab with real experiments, a spell lexicon and your own chemical factory.
+    audience: Curious kids aged 8–13 and their parents, iPhone, iPad and Android.
+    tags: [chemistry, science, education, kids, flutter]
+    android_package: com.ol1n.chemomat
+    assets_dir: chemomat
+    hooks:
+      - Every reaction is real and balanced — baking soda and vinegar really make carbon dioxide.
+      - "LAB: over 70 experiments, predict the result first and earn stars for a good guess."
+      - "Flame tests: salt burns yellow, eggshell orange-red, blue vitriol green."
+      - "FACTORY: build belts, pipes and machines and turn sea water into salt."
+      - Spell lexicon with real formulas and an element table.
+      - Free, no ads, no in-app purchases, works offline.
+    forbidden_claims:
+      - out now
+      - available on the App Store
+      - available on Google Play
