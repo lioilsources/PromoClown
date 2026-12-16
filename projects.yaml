@@ -133,13 +133,28 @@ projects:
     store_android_url: https://play.google.com/store/apps/details?id=com.ab.SwypeKids
     assets_dir: swypekids
 
+  # Renamed to Archion; the slug, bundle ids and repo keep the old name.
   - slug: orbitron-tactics
-    name: Orbitron Tactics
-    status: paused # 0.4.0-alpha
-    tagline: A two-player strategic chess variant with power fields and real-time multiplayer.
-    tags: [strategy, board game, multiplayer]
+    name: Archion
+    status: active
+    tagline: A strategy game for two that plays like chess and fights like an arcade shooter.
+    audience: Chess and strategy fans who like arcade action, on iPhone, iPad and Android.
+    tags: [strategy, chess, board game, multiplayer, indie game, flutter]
+    store_ios_url: https://apps.apple.com/app/id6786616881
+    ios_app_id: "6786616881"
     android_package: com.ol1n.orbitronTactics
+    store_android_url: https://play.google.com/store/apps/details?id=com.ol1n.orbitronTactics
+    website_url: https://lioilsources.github.io/OrbitronTactics/
     assets_dir: orbitron-tactics
+    hooks:
+      - Every capture is a battle — the two pieces become ships and fight it out in a real-time arena.
+      - "Three ways to win: hold all five power fields, take both King and Queen, or slip a Pawn to the back rank."
+      - Draw gestures to fly maneuvers — loops, barrel rolls, dashes and a signature move for every ship.
+      - Single player against an on-device AI, two players on one device, online and local Wi-Fi multiplayer.
+      - Free, no ads, no account; optional premium fleets, maneuver packs and a chiptune soundtrack.
+    forbidden_claims:
+      - Orbitron Tactics
+      - pay to win
 
   - slug: mirrorbooth
     name: "Mirror Booth: Face Symmetry"
