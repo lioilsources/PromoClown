@@ -243,11 +243,12 @@ projects:
       - next app
       - lifetime deal
 
-  # Not in the stores yet: paused until release, then flip to active and add
-  # the store links. Gameplay videos come from Alchymio bin/record_video.py.
+  # Not in the stores yet, but promoted already as "coming soon" (Olin
+  # 2026-12-15); add the store links on release. forbidden_claims keep it honest.
+  # Gameplay videos come from Alchymio bin/record_video.py.
   - slug: chemomat
     name: ChemoMat
-    status: paused
+    status: active
     tagline: Real chemistry as a game — a lab with real experiments, a spell lexicon and your own chemical factory.
     audience: Curious kids aged 8–13 and their parents, iPhone, iPad and Android.
     tags: [chemistry, science, education, kids, flutter]
