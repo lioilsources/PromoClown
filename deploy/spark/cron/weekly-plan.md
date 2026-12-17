@@ -1,5 +1,7 @@
 Weekly promo plan. Follow AGENTS.md and PROMO_RULES.md.
 
+Shell rule: exec runs only the allowlisted CLIs (`promo`, `store-metrics`, …) as plain commands. Never add `2>&1`, redirects, pipes, `&&` or `cd`: any of them makes the allowlist refuse the whole command.
+
 1. Read PROMO_RULES.md and PROJECTS.md. Only projects with status active may be promoted.
 2. Run `promo posts log --days 30`, `promo posts list --status draft` and `store-metrics fetch --days 7`.
 3. For each active project decide whether there is something new, specific and honest to say this week. Skip projects where there is not.

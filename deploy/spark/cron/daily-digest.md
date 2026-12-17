@@ -1,5 +1,7 @@
 Daily promo digest.
 
+Shell rule: exec runs only the allowlisted CLIs (`promo`, `store-metrics`, …) as plain commands. Never add `2>&1`, redirects, pipes, `&&` or `cd`: any of them makes the allowlist refuse the whole command.
+
 Run `promo digest --since 24h --silent-if-empty`.
 
 If it prints nothing, reply exactly NO_REPLY.

@@ -278,6 +278,10 @@ broker počká na LLM, `promo-cron-run` pustí job a selže, když běh skončí
 Ručně: `systemctl --user start promo-weekly-plan.service`, log
 `journalctl --user -u promo-weekly-plan`.
 Stejně běží `promo daily-digest`: `promo-daily-digest.timer` (denně 19:00).
+Unity nemají timeout: čekání na broker může trvat i dva dny a zabitý `sparkctl`
+by ve frontě nechal úlohu, která později přepne GPU na `llm` naprázdno.
+`promo-cron-run` před každým během přepíše zprávu jobu textem z `cron/*.md`,
+takže změna promptu platí po `make deploy-spark` bez `openclaw cron edit`.
 
 První reálný post (plán §9 bod 5), ručně nebo přes agenta („navrhni jeden Bluesky post pro Kirian"):
 
