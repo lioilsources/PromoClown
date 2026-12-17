@@ -10,6 +10,9 @@ EnvironmentFile=%h/.config/promoclown/openclaw.env
 Environment=SPARK_BROKER=http://127.0.0.1:8100 SPARK_SESSION=promo-daily-digest
 # sparkctl waits until the llm profile is up, keeps the lease alive while the
 # agent works (a short summary, a few minutes) and reports done/fail.
-ExecStart=%h/.local/bin/sparkctl exec promoclown qwen36 20 90 "promo daily-digest" -- %h/.local/bin/promo-cron-run "promo daily-digest"
-# The broker may queue the lease behind a long comfy or director job.
-TimeoutStartSec=6h
+ExecStart=%h/.local/bin/sparkctl exec promoclown qwen36 20 90 "promo daily-digest" -- %h/.local/bin/promo-cron-run "promo daily-digest" %h/.config/promoclown/cron/daily-digest.md
+# The broker may queue the lease for a day or two behind other projects. Never
+# time out while waiting: killing sparkctl leaves the job queued in the broker,
+# which later switches the GPU to llm for nobody (orphaned, 14.-16. 12. 2026).
+# A timer firing while this unit still waits starts nothing new.
+TimeoutStartSec=infinity
