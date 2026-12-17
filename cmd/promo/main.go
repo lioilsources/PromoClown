@@ -38,7 +38,7 @@ const usage = `promo — promo state for the OpenClaw agent
                     [--reply-to <reddit url>]
   promo posts list [--status draft|approved|scheduled|published|rejected|failed] [--project] [--platform] [--limit]
   promo posts show <id>
-  promo posts log [--days 30]
+  promo posts log [--days 30] [--project P] [--platform X] [--skip-project a,b]
   promo posts approve <id> [--at 2026-09-14T10:00]           (admin token)
   promo posts reject <id> [--reason "..."]                   (admin token)
   promo posts edit <id> [--text] [--title] [--media]         (admin token)
@@ -394,6 +394,7 @@ func (a *app) posts(ctx context.Context, sub string, args []string) error {
 	at := fs.String("at", "", "")
 	reason := fs.String("reason", "", "")
 	revision := fs.Int64("revision", 0, "")
+	skipProject := fs.String("skip-project", "", "")
 	pos, err := parseFlags(fs, args)
 	if err != nil {
 		return err
@@ -464,6 +465,7 @@ func (a *app) posts(ctx context.Context, sub string, args []string) error {
 		if err != nil {
 			return err
 		}
+		list = filterLog(list, *project, *platform, *skipProject)
 		if *asJSON {
 			return a.printJSON(list)
 		}
@@ -1001,4 +1003,24 @@ func (a *app) digest(ctx context.Context, args []string) error {
 		}
 	}
 	return nil
+}
+
+// filterLog keeps the posts of one project and platform (empty = any) and drops
+// the projects in skip (comma-separated). Tsumiki tributes fill the log with
+// hundreds of posts, which overflowed the agent's context in the weekly plan.
+func filterLog(list []model.Post, project, platform, skip string) []model.Post {
+	skipped := map[string]bool{}
+	for _, s := range strings.Split(skip, ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			skipped[s] = true
+		}
+	}
+	out := list[:0]
+	for _, p := range list {
+		if (project != "" && p.Project != project) || (platform != "" && p.Platform != platform) || skipped[p.Project] {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
 }
