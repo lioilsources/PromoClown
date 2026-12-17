@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http/httptest"
@@ -151,5 +152,36 @@ func TestParseFlagsInterspersed(t *testing.T) {
 	t.Setenv("PROMO_API_URL", "http://127.0.0.1:1")
 	if r = promo(t, "", "posts", "list", "--bogus"); r.code != 1 || !strings.Contains(r.stderr, "unknown flag") {
 		t.Fatalf("unknown flag: %+v", r)
+	}
+}
+
+func TestFilterLog(t *testing.T) {
+	list := []model.Post{
+		{ID: 1, Project: "tsumiki", Platform: "x"},
+		{ID: 2, Project: "kirian", Platform: "bluesky"},
+		{ID: 3, Project: "kirian", Platform: "x"},
+		{ID: 4, Project: "lexify", Platform: "x"},
+	}
+	ids := func(ps []model.Post) (out []int64) {
+		for _, p := range ps {
+			out = append(out, p.ID)
+		}
+		return out
+	}
+	cases := []struct {
+		project, platform, skip string
+		want                    []int64
+	}{
+		{"", "", "", []int64{1, 2, 3, 4}},
+		{"", "", "tsumiki", []int64{2, 3, 4}},
+		{"", "", "tsumiki, lexify", []int64{2, 3}},
+		{"kirian", "", "", []int64{2, 3}},
+		{"kirian", "x", "", []int64{3}},
+	}
+	for _, c := range cases {
+		in := append([]model.Post(nil), list...)
+		if got := ids(filterLog(in, c.project, c.platform, c.skip)); fmt.Sprint(got) != fmt.Sprint(c.want) {
+			t.Errorf("filterLog(%q, %q, %q) = %v, want %v", c.project, c.platform, c.skip, got, c.want)
+		}
 	}
 }
