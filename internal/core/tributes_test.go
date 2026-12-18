@@ -198,3 +198,37 @@ func TestFinalFailureIsNotRequeued(t *testing.T) {
 		t.Fatalf("admin retry after a final failure: %+v %v", again, err)
 	}
 }
+
+// A caller (e.g. the agent token) cannot raise the retry ceiling: a huge
+// max_attempts is clamped to maxRequeueAttempts, so a permanently failing
+// tribute stops being re-rendered instead of looping forever (denial of wallet).
+func TestRequeueFailedTributesCapsMaxAttempts(t *testing.T) {
+	ctx := context.Background()
+	svc, _ := newTestService(t)
+	if _, err := svc.EnqueueTribute(ctx, model.TributeRequest{
+		Project: "kiran", Credit: "@artist", SourcePath: "kiran/shot.png",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for attempt := 1; attempt <= maxRequeueAttempts; attempt++ {
+		claimed, err := svc.ClaimTribute(ctx)
+		if err != nil {
+			t.Fatalf("attempt %d: %v", attempt, err)
+		}
+		if _, err := svc.FinishTribute(ctx, claimed.ID, model.TributeDoneRequest{Error: "context canceled"}); err != nil {
+			t.Fatal(err)
+		}
+		// An attacker-sized threshold must behave as if it were the cap.
+		back, err := svc.RequeueFailedTributes(ctx, 1_000_000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := 1
+		if attempt == maxRequeueAttempts {
+			want = 0 // clamped: attempts == cap, no longer below the threshold
+		}
+		if len(back) != want {
+			t.Fatalf("after %d failures requeued %d, want %d (cap=%d)", attempt, len(back), want, maxRequeueAttempts)
+		}
+	}
+}

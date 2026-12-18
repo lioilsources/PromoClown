@@ -168,12 +168,23 @@ func (s *Service) RetryTribute(ctx context.Context, id int64) (model.Tribute, er
 	}, "queued or failed")
 }
 
+// maxRequeueAttempts caps the retry threshold a caller may request. The retry
+// policy is server-side: the agent token cannot raise it to drive unbounded
+// re-renders on the GPU (denial of wallet). The worker runs --retry-failed 3,
+// so this ceiling leaves ample headroom.
+const maxRequeueAttempts = 10
+
 // RequeueFailedTributes puts failed tributes with fewer than maxAttempts
 // failures back in the queue. The worker calls it at the start of a run, so a
 // tribute cut off by the run's time limit is picked up again by the next one.
+// maxAttempts is clamped to maxRequeueAttempts, so a caller cannot raise the
+// retry ceiling.
 func (s *Service) RequeueFailedTributes(ctx context.Context, maxAttempts int) ([]model.Tribute, error) {
 	if maxAttempts < 1 {
 		return nil, invalid("max_attempts must be at least 1")
+	}
+	if maxAttempts > maxRequeueAttempts {
+		maxAttempts = maxRequeueAttempts
 	}
 	out := []model.Tribute{}
 	err := s.inTx(ctx, func(q *db.Queries) error {
