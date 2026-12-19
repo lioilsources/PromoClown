@@ -3,10 +3,11 @@
 package model
 
 const (
-	PlatformBluesky = "bluesky"
-	PlatformX       = "x"
-	PlatformYouTube = "youtube"
-	PlatformReddit  = "reddit"
+	PlatformBluesky  = "bluesky"
+	PlatformX        = "x"
+	PlatformYouTube  = "youtube"
+	PlatformFacebook = "facebook"
+	PlatformReddit   = "reddit"
 
 	StatusDraft     = "draft"
 	StatusApproved  = "approved"
@@ -20,7 +21,7 @@ const (
 )
 
 // Platforms that promo-api can draft for.
-var Platforms = []string{PlatformBluesky, PlatformX, PlatformYouTube, PlatformReddit}
+var Platforms = []string{PlatformBluesky, PlatformX, PlatformYouTube, PlatformFacebook, PlatformReddit}
 
 // Kinds of post.
 var Kinds = []string{"post", "short", "video", "reply"}

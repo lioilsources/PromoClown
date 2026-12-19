@@ -29,6 +29,8 @@ const (
 	youtubeMaxTitle     = 100
 	youtubeMaxDescBytes = 5000
 	redditMaxReply      = 10000
+	// Reels caption limit; Facebook turns every page video into a reel.
+	facebookMaxText = 2200
 
 	// X and Bluesky both take four images, or one video instead.
 	maxImagesPerPost = 4
@@ -139,6 +141,10 @@ func ValidateDraft(p model.Project, req model.DraftRequest) (errs, warns []strin
 		}
 		if len(req.MediaPaths) == 0 {
 			errs = append(errs, "youtube needs a video (--media)")
+		}
+	case model.PlatformFacebook:
+		if n := GraphemeLength(text); n > facebookMaxText {
+			errs = append(errs, fmt.Sprintf("text is %d/%d characters on Facebook", n, facebookMaxText))
 		}
 	case model.PlatformReddit:
 		if req.Kind != "reply" {
