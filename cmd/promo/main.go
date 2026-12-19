@@ -33,7 +33,7 @@ const usage = `promo — promo state for the OpenClaw agent
   promo projects assets <slug> [--json]
   promo projects import <projects.yaml>                      (admin token)
 
-  promo posts draft --project <slug> --platform bluesky|x|youtube|reddit --text "..."
+  promo posts draft --project <slug> --platform bluesky|x|youtube|facebook|reddit --text "..."
                     [--title "..."] [--kind post|short|video|reply] [--media <asset path or local file>]...
                     [--reply-to <reddit url>]
   promo posts list [--status draft|approved|scheduled|published|rejected|failed] [--project] [--platform] [--limit]

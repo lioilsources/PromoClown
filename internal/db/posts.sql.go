@@ -46,7 +46,7 @@ SET status = 'approved',
     error = '',
     updated_at = ?1
 WHERE id = ?4 AND status = 'draft' AND revision = ?5
-RETURNING id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account
+RETURNING id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform
 `
 
 type ApprovePostParams struct {
@@ -69,7 +69,6 @@ func (q *Queries) ApprovePost(ctx context.Context, arg ApprovePostParams) (Post,
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
-		&i.Platform,
 		&i.Kind,
 		&i.Title,
 		&i.Text,
@@ -92,12 +91,13 @@ func (q *Queries) ApprovePost(ctx context.Context, arg ApprovePostParams) (Post,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Account,
+		&i.Platform,
 	)
 	return i, err
 }
 
 const committedPostsBetween = `-- name: CommittedPostsBetween :many
-SELECT id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account FROM posts
+SELECT id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform FROM posts
 WHERE status IN ('approved', 'scheduled', 'published')
   AND platform = ?1
   AND account = ?2
@@ -132,7 +132,6 @@ func (q *Queries) CommittedPostsBetween(ctx context.Context, arg CommittedPostsB
 		if err := rows.Scan(
 			&i.ID,
 			&i.ProjectID,
-			&i.Platform,
 			&i.Kind,
 			&i.Title,
 			&i.Text,
@@ -155,6 +154,7 @@ func (q *Queries) CommittedPostsBetween(ctx context.Context, arg CommittedPostsB
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Account,
+			&i.Platform,
 		); err != nil {
 			return nil, err
 		}
@@ -178,7 +178,7 @@ INSERT INTO posts (
     ?5, ?6, ?7, ?8,
     ?9, ?10, 'draft', ?11, ?11
 )
-RETURNING id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account
+RETURNING id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform
 `
 
 type CreatePostParams struct {
@@ -213,7 +213,6 @@ func (q *Queries) CreatePost(ctx context.Context, arg CreatePostParams) (Post, e
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
-		&i.Platform,
 		&i.Kind,
 		&i.Title,
 		&i.Text,
@@ -236,12 +235,13 @@ func (q *Queries) CreatePost(ctx context.Context, arg CreatePostParams) (Post, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Account,
+		&i.Platform,
 	)
 	return i, err
 }
 
 const findPostByPostizRef = `-- name: FindPostByPostizRef :one
-SELECT id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account FROM posts
+SELECT id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform FROM posts
 WHERE (postiz_post_id != '' AND postiz_post_id = ?1)
    OR (postiz_group != '' AND postiz_group = ?1)
 LIMIT 1
@@ -253,7 +253,6 @@ func (q *Queries) FindPostByPostizRef(ctx context.Context, ref string) (Post, er
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
-		&i.Platform,
 		&i.Kind,
 		&i.Title,
 		&i.Text,
@@ -276,12 +275,13 @@ func (q *Queries) FindPostByPostizRef(ctx context.Context, ref string) (Post, er
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Account,
+		&i.Platform,
 	)
 	return i, err
 }
 
 const findPublishedByReleaseURL = `-- name: FindPublishedByReleaseURL :one
-SELECT id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account FROM posts
+SELECT id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform FROM posts
 WHERE platform = ?1 AND release_url != ''
   AND instr(release_url, ?2) > 0
 ORDER BY id DESC
@@ -299,7 +299,6 @@ func (q *Queries) FindPublishedByReleaseURL(ctx context.Context, arg FindPublish
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
-		&i.Platform,
 		&i.Kind,
 		&i.Title,
 		&i.Text,
@@ -322,12 +321,13 @@ func (q *Queries) FindPublishedByReleaseURL(ctx context.Context, arg FindPublish
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Account,
+		&i.Platform,
 	)
 	return i, err
 }
 
 const getPost = `-- name: GetPost :one
-SELECT id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account FROM posts WHERE id = ?
+SELECT id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform FROM posts WHERE id = ?
 `
 
 func (q *Queries) GetPost(ctx context.Context, id int64) (Post, error) {
@@ -336,7 +336,6 @@ func (q *Queries) GetPost(ctx context.Context, id int64) (Post, error) {
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
-		&i.Platform,
 		&i.Kind,
 		&i.Title,
 		&i.Text,
@@ -359,12 +358,13 @@ func (q *Queries) GetPost(ctx context.Context, id int64) (Post, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Account,
+		&i.Platform,
 	)
 	return i, err
 }
 
 const listApprovedForPostiz = `-- name: ListApprovedForPostiz :many
-SELECT id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account FROM posts
+SELECT id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform FROM posts
 WHERE status = 'approved' AND platform != 'reddit'
 ORDER BY scheduled_at, id
 `
@@ -381,7 +381,6 @@ func (q *Queries) ListApprovedForPostiz(ctx context.Context) ([]Post, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.ProjectID,
-			&i.Platform,
 			&i.Kind,
 			&i.Title,
 			&i.Text,
@@ -404,6 +403,7 @@ func (q *Queries) ListApprovedForPostiz(ctx context.Context) ([]Post, error) {
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Account,
+			&i.Platform,
 		); err != nil {
 			return nil, err
 		}
@@ -419,7 +419,7 @@ func (q *Queries) ListApprovedForPostiz(ctx context.Context) ([]Post, error) {
 }
 
 const listDraftsToNotify = `-- name: ListDraftsToNotify :many
-SELECT id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account FROM posts
+SELECT id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform FROM posts
 WHERE status = 'draft' AND notified_revision != revision
 ORDER BY id
 `
@@ -436,7 +436,6 @@ func (q *Queries) ListDraftsToNotify(ctx context.Context) ([]Post, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.ProjectID,
-			&i.Platform,
 			&i.Kind,
 			&i.Title,
 			&i.Text,
@@ -459,6 +458,7 @@ func (q *Queries) ListDraftsToNotify(ctx context.Context) ([]Post, error) {
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Account,
+			&i.Platform,
 		); err != nil {
 			return nil, err
 		}
@@ -509,7 +509,7 @@ func (q *Queries) ListPostEvents(ctx context.Context, postID int64) ([]PostEvent
 }
 
 const listPosts = `-- name: ListPosts :many
-SELECT id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account FROM posts
+SELECT id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform FROM posts
 WHERE (CAST(?1 AS TEXT) IS NULL OR status = CAST(?1 AS TEXT))
   AND (CAST(?2 AS INTEGER) IS NULL OR project_id = CAST(?2 AS INTEGER))
   AND (CAST(?3 AS TEXT) IS NULL OR platform = CAST(?3 AS TEXT))
@@ -541,7 +541,6 @@ func (q *Queries) ListPosts(ctx context.Context, arg ListPostsParams) ([]Post, e
 		if err := rows.Scan(
 			&i.ID,
 			&i.ProjectID,
-			&i.Platform,
 			&i.Kind,
 			&i.Title,
 			&i.Text,
@@ -564,6 +563,7 @@ func (q *Queries) ListPosts(ctx context.Context, arg ListPostsParams) ([]Post, e
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Account,
+			&i.Platform,
 		); err != nil {
 			return nil, err
 		}
@@ -579,7 +579,7 @@ func (q *Queries) ListPosts(ctx context.Context, arg ListPostsParams) ([]Post, e
 }
 
 const listRescheduleFailed = `-- name: ListRescheduleFailed :many
-SELECT id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account FROM posts
+SELECT id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform FROM posts
 WHERE status = 'failed' AND error LIKE 'reschedule:%'
 ORDER BY scheduled_at, id
 `
@@ -598,7 +598,6 @@ func (q *Queries) ListRescheduleFailed(ctx context.Context) ([]Post, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.ProjectID,
-			&i.Platform,
 			&i.Kind,
 			&i.Title,
 			&i.Text,
@@ -621,6 +620,7 @@ func (q *Queries) ListRescheduleFailed(ctx context.Context) ([]Post, error) {
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Account,
+			&i.Platform,
 		); err != nil {
 			return nil, err
 		}
@@ -636,7 +636,7 @@ func (q *Queries) ListRescheduleFailed(ctx context.Context) ([]Post, error) {
 }
 
 const listScheduled = `-- name: ListScheduled :many
-SELECT id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account FROM posts WHERE status = 'scheduled' ORDER BY scheduled_at, id
+SELECT id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform FROM posts WHERE status = 'scheduled' ORDER BY scheduled_at, id
 `
 
 func (q *Queries) ListScheduled(ctx context.Context) ([]Post, error) {
@@ -651,7 +651,6 @@ func (q *Queries) ListScheduled(ctx context.Context) ([]Post, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.ProjectID,
-			&i.Platform,
 			&i.Kind,
 			&i.Title,
 			&i.Text,
@@ -674,6 +673,7 @@ func (q *Queries) ListScheduled(ctx context.Context) ([]Post, error) {
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Account,
+			&i.Platform,
 		); err != nil {
 			return nil, err
 		}
@@ -738,7 +738,7 @@ SET status = 'failed',
     error = ?1,
     updated_at = ?2
 WHERE id = ?3 AND status IN ('approved', 'scheduled')
-RETURNING id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account
+RETURNING id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform
 `
 
 type MarkFailedParams struct {
@@ -753,7 +753,6 @@ func (q *Queries) MarkFailed(ctx context.Context, arg MarkFailedParams) (Post, e
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
-		&i.Platform,
 		&i.Kind,
 		&i.Title,
 		&i.Text,
@@ -776,6 +775,7 @@ func (q *Queries) MarkFailed(ctx context.Context, arg MarkFailedParams) (Post, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Account,
+		&i.Platform,
 	)
 	return i, err
 }
@@ -788,7 +788,7 @@ SET status = 'published',
     error = '',
     updated_at = ?3
 WHERE id = ?4 AND status IN ('approved', 'scheduled')
-RETURNING id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account
+RETURNING id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform
 `
 
 type MarkPublishedParams struct {
@@ -809,7 +809,6 @@ func (q *Queries) MarkPublished(ctx context.Context, arg MarkPublishedParams) (P
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
-		&i.Platform,
 		&i.Kind,
 		&i.Title,
 		&i.Text,
@@ -832,6 +831,7 @@ func (q *Queries) MarkPublished(ctx context.Context, arg MarkPublishedParams) (P
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Account,
+		&i.Platform,
 	)
 	return i, err
 }
@@ -845,7 +845,7 @@ SET status = 'scheduled',
     error = '',
     updated_at = ?4
 WHERE id = ?5 AND status = 'approved'
-RETURNING id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account
+RETURNING id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform
 `
 
 type MarkScheduledParams struct {
@@ -868,7 +868,6 @@ func (q *Queries) MarkScheduled(ctx context.Context, arg MarkScheduledParams) (P
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
-		&i.Platform,
 		&i.Kind,
 		&i.Title,
 		&i.Text,
@@ -891,12 +890,13 @@ func (q *Queries) MarkScheduled(ctx context.Context, arg MarkScheduledParams) (P
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Account,
+		&i.Platform,
 	)
 	return i, err
 }
 
 const postLog = `-- name: PostLog :many
-SELECT id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account FROM posts
+SELECT id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform FROM posts
 WHERE status IN ('approved', 'scheduled', 'published')
   AND COALESCE(published_at, scheduled_at, approved_at) >= ?1
 ORDER BY COALESCE(published_at, scheduled_at, approved_at) DESC
@@ -916,7 +916,6 @@ func (q *Queries) PostLog(ctx context.Context, since sql.NullString) ([]Post, er
 		if err := rows.Scan(
 			&i.ID,
 			&i.ProjectID,
-			&i.Platform,
 			&i.Kind,
 			&i.Title,
 			&i.Text,
@@ -939,6 +938,7 @@ func (q *Queries) PostLog(ctx context.Context, since sql.NullString) ([]Post, er
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Account,
+			&i.Platform,
 		); err != nil {
 			return nil, err
 		}
@@ -954,7 +954,7 @@ func (q *Queries) PostLog(ctx context.Context, since sql.NullString) ([]Post, er
 }
 
 const postsCreatedSince = `-- name: PostsCreatedSince :many
-SELECT id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account FROM posts
+SELECT id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform FROM posts
 WHERE created_at >= ?1
 ORDER BY id
 `
@@ -973,7 +973,6 @@ func (q *Queries) PostsCreatedSince(ctx context.Context, since string) ([]Post, 
 		if err := rows.Scan(
 			&i.ID,
 			&i.ProjectID,
-			&i.Platform,
 			&i.Kind,
 			&i.Title,
 			&i.Text,
@@ -996,6 +995,7 @@ func (q *Queries) PostsCreatedSince(ctx context.Context, since string) ([]Post, 
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Account,
+			&i.Platform,
 		); err != nil {
 			return nil, err
 		}
@@ -1016,7 +1016,7 @@ SET status = 'rejected',
     error = ?1,
     updated_at = ?2
 WHERE id = ?3 AND status IN ('draft', 'approved', 'failed')
-RETURNING id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account
+RETURNING id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform
 `
 
 type RejectPostParams struct {
@@ -1031,7 +1031,6 @@ func (q *Queries) RejectPost(ctx context.Context, arg RejectPostParams) (Post, e
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
-		&i.Platform,
 		&i.Kind,
 		&i.Title,
 		&i.Text,
@@ -1054,6 +1053,7 @@ func (q *Queries) RejectPost(ctx context.Context, arg RejectPostParams) (Post, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Account,
+		&i.Platform,
 	)
 	return i, err
 }
@@ -1068,7 +1068,7 @@ SET status = 'scheduled',
     updated_at = ?4
 WHERE id = ?5
   AND (status = 'scheduled' OR (status = 'failed' AND error LIKE 'reschedule:%'))
-RETURNING id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account
+RETURNING id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform
 `
 
 type RescheduleScheduledParams struct {
@@ -1091,7 +1091,6 @@ func (q *Queries) RescheduleScheduled(ctx context.Context, arg RescheduleSchedul
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
-		&i.Platform,
 		&i.Kind,
 		&i.Title,
 		&i.Text,
@@ -1114,6 +1113,7 @@ func (q *Queries) RescheduleScheduled(ctx context.Context, arg RescheduleSchedul
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Account,
+		&i.Platform,
 	)
 	return i, err
 }
@@ -1125,7 +1125,7 @@ SET status = 'approved',
     scheduled_at = ?1,
     updated_at = ?2
 WHERE id = ?3 AND status IN ('failed', 'scheduled')
-RETURNING id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account
+RETURNING id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform
 `
 
 type RetryPostParams struct {
@@ -1142,7 +1142,6 @@ func (q *Queries) RetryPost(ctx context.Context, arg RetryPostParams) (Post, err
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
-		&i.Platform,
 		&i.Kind,
 		&i.Title,
 		&i.Text,
@@ -1165,6 +1164,7 @@ func (q *Queries) RetryPost(ctx context.Context, arg RetryPostParams) (Post, err
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Account,
+		&i.Platform,
 	)
 	return i, err
 }
@@ -1209,7 +1209,7 @@ SET status = 'rejected',
     error = ?1,
     updated_at = ?2
 WHERE id = ?3 AND status = ?4
-RETURNING id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account
+RETURNING id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform
 `
 
 type TrimPostParams struct {
@@ -1233,7 +1233,6 @@ func (q *Queries) TrimPost(ctx context.Context, arg TrimPostParams) (Post, error
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
-		&i.Platform,
 		&i.Kind,
 		&i.Title,
 		&i.Text,
@@ -1256,6 +1255,7 @@ func (q *Queries) TrimPost(ctx context.Context, arg TrimPostParams) (Post, error
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Account,
+		&i.Platform,
 	)
 	return i, err
 }
@@ -1269,7 +1269,7 @@ SET text = ?1,
     revision = revision + 1,
     updated_at = ?5
 WHERE id = ?6 AND status = 'draft'
-RETURNING id, project_id, platform, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account
+RETURNING id, project_id, kind, title, text, media_paths, reply_to_url, warnings, status, revision, created_by, postiz_post_id, postiz_group, release_url, error, scheduled_at, published_at, approved_at, approved_by, telegram_msg_id, notified_revision, created_at, updated_at, account, platform
 `
 
 type UpdateDraftContentParams struct {
@@ -1294,7 +1294,6 @@ func (q *Queries) UpdateDraftContent(ctx context.Context, arg UpdateDraftContent
 	err := row.Scan(
 		&i.ID,
 		&i.ProjectID,
-		&i.Platform,
 		&i.Kind,
 		&i.Title,
 		&i.Text,
@@ -1317,6 +1316,7 @@ func (q *Queries) UpdateDraftContent(ctx context.Context, arg UpdateDraftContent
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Account,
+		&i.Platform,
 	)
 	return i, err
 }

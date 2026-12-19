@@ -27,7 +27,6 @@ type Mention struct {
 type Post struct {
 	ID               int64
 	ProjectID        int64
-	Platform         string
 	Kind             string
 	Title            string
 	Text             string
@@ -50,6 +49,7 @@ type Post struct {
 	CreatedAt        string
 	UpdatedAt        string
 	Account          string
+	Platform         string
 }
 
 type PostEvent struct {

@@ -402,3 +402,16 @@ func TestRespread(t *testing.T) {
 		t.Errorf("a sixth post on a respread day should break the daily cap")
 	}
 }
+
+func TestFacebookDraft(t *testing.T) {
+	proj := model.Project{Slug: "kiran", Status: "active"}
+	req := model.DraftRequest{Project: "kiran", Platform: model.PlatformFacebook, Kind: "post",
+		Text: strings.Repeat("a", facebookMaxText), MediaPaths: []string{"kiran/reel.mp4"}}
+	if errs, _ := ValidateDraft(proj, req); len(errs) != 0 {
+		t.Errorf("a full-length reel caption was refused: %v", errs)
+	}
+	req.Text += "a"
+	if errs, _ := ValidateDraft(proj, req); len(errs) != 1 {
+		t.Errorf("an over-long caption: want 1 error, got %v", errs)
+	}
+}

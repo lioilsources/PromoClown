@@ -34,7 +34,14 @@ Pořadí odpovídá plánu (§9) s úpravami z README („Odchylky od plánu").
 7. **App Store Connect**: Users and Access → Integrations → App Store Connect API → Team Keys → role **Customer Support** → stáhni `.p8` (jde jen jednou), poznamenej Key ID a Issuer ID. Kirian má app id `6774868017`.
 8. **Google Play**: v Google Cloud zapni *Google Play Android Developer API*, vytvoř service account + JSON klíč. Play Console → Users and permissions → Invite → e-mail service accountu → u aplikace oprávnění *Reply to reviews* (API recenzí ho vyžaduje; klíč se používá jen ke čtení). Kirian je na Androidu v closed testing, recenze zatím nebudou.
 9. **TikTok** (v2): developers.tiktok.com → app → žádost o Content Posting API (audit trvá týdny).
-10. **Cloudflare tunel pro Postiz** — na JODA, kde je `~/.cloudflared/cert.pem`:
+10. **Facebook stránka** (Reels):
+    - stránka, kterou spravuješ; na osobní profil API nepublikuje;
+    - developers.facebook.com → Create app → use case pro správu stránky → přidej oprávnění `pages_show_list`, `business_management`, `pages_manage_posts`, `pages_manage_engagement`, `pages_read_engagement`, `read_insights`;
+    - Facebook Login → Valid OAuth Redirect URIs: `https://social.ol1n.com/integrations/social/facebook`;
+    - App settings → Basic: Privacy Policy URL, App ID a Secret → `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` v `deploy/postiz/.env`, pak `make deploy-postiz POSTIZ_HOST=spark`;
+    - přepni aplikaci do **Live**: posty z aplikace ve vývoji vidí jen lidé s rolí v aplikaci;
+    - Postiz → Add channel → Facebook Page. Video na stránce vyjde jako Reel.
+11. **Cloudflare tunel pro Postiz** — na JODA, kde je `~/.cloudflared/cert.pem`:
     ```bash
     joda$ cloudflared tunnel create postiz              # vypíše UUID, zapíše ~/.cloudflared/<UUID>.json
     joda$ cloudflared tunnel route dns a26613b2-38d2-4fe6-b6b9-268b54babf9b social.ol1n.com
@@ -232,7 +239,7 @@ spark$ docker logs postiz-cloudflared 2>&1 | grep -c "Registered tunnel connecti
 Hotovo 2026-09-14 (všechny kontejnery healthy, LAN `http://<spark-host>:4007`).
 `credentials.json` musí být 0644 — cloudflared image běží jako uid 65532 a s 0600
 souborem se konektor točí v restartu (`permission denied`); `deploy.sh` to už nastavuje.
-Veřejná URL závisí na opravě DNS záznamu (fáze E bod 10).
+Veřejná URL závisí na opravě DNS záznamu (fáze E bod 11).
 
 Pak:
 
