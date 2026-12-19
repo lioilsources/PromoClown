@@ -20,14 +20,14 @@ projects:
     hooks:
       - 18 sectors, 12 enemy types and 8 weapons, with a roguelike loop between runs.
       - Local Wi-Fi co-op for two players on the couch.
-      - Free with no ads; 24 visual skins, each a different era of the genre, $0.99 each or all of them in one bundle.
+      - On iOS and Android free with no ads; 24 visual skins, each a different era of the genre, $0.99 each or all of them in one bundle.
       - "Training arena: tune the boss (parts, companions, speed, gauntlet) and test any loadout."
       - Sigils, specials you draw as a gesture on the pad mid-fight.
-      - Coming soon to Steam (Windows, macOS, Linux) — wishlist https://store.steampowered.com/app/5258090/
+      - Out on Steam since 2026-12-19 (Windows, macOS, Linux), a paid game — https://store.steampowered.com/app/5258090/Kirian/
       - Game Center leaderboards and game controller support.
     forbidden_claims:
-      - out now on Steam
-      - available on Steam
+      - coming soon to Steam
+      - free on Steam
       - online multiplayer
       - pay to win
 
