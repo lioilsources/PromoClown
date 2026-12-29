@@ -61,7 +61,7 @@ nasazení krok za krokem je v [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
 | `store-metrics` | Spark | čísla App Store po dnech: stažení, výnosy (Sales and Trends), zobrazení, konverze, sessions, pády (Analytics Reports) |
 | `youtube-comments` | Spark | komentáře na kanálu (API key) |
 | `bluesky-mentions` | Spark | zmínky, odpovědi a citace (app password) |
-| `reddit-monitor` | Spark | hledání v subredditech + inbox (read-only) |
+| `reddit-monitor` | Spark | hledání v subredditech + inbox (read-only); neběží, Reddit přístup zamítl a veřejné API končí 3/2027 |
 | `promo-ingest` | Spark | spustí monitory a naimportuje výsledky |
 
 ## Schvalování v Telegramu

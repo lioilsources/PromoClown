@@ -30,7 +30,7 @@ Pořadí odpovídá plánu (§9) s úpravami z README („Odchylky od plánu").
    - Credentials → OAuth client ID → *Web application*, redirect `https://social.ol1n.com/integrations/social/youtube` (pro Postiz);
    - Credentials → API key omezený na YouTube Data API v3 (pro `youtube-comments`); ID kanálu `UC…` najdeš na youtube.com/account_advanced.
 5. **Bluesky**: Settings → Privacy and security → App passwords → `postiz` a zvlášť `promoclown-monitor` (jde revokovat samostatně).
-6. **Reddit**: požádej o přístup k Data API (Responsible Builder Policy, odkaz v „Reddit Data API Wiki" na support.reddithelp.com). Popis: osobní nekomerční read-only monitoring pár subredditů a vlastního inboxu, desítky requestů denně. Po schválení reddit.com/prefs/apps → *script* app; účet bez 2FA.
+6. **Reddit**: přeskoč. Přístup k Data API Reddit zamítl a v březnu 2027 veřejné Data API končí úplně (viz `docs/COMMUNITY-SOURCES-PLAN.md` §4a). Reddit se dělá ručně přes odkazy z weekly-plan.
 7. **App Store Connect**: Users and Access → Integrations → App Store Connect API → Team Keys → role **Customer Support** → stáhni `.p8` (jde jen jednou), poznamenej Key ID a Issuer ID. Kirian má app id `6774868017`.
 8. **Google Play**: v Google Cloud zapni *Google Play Android Developer API*, vytvoř service account + JSON klíč. Play Console → Users and permissions → Invite → e-mail service accountu → u aplikace oprávnění *Reply to reviews* (API recenzí ho vyžaduje; klíč se používá jen ke čtení). Kirian je na Androidu v closed testing, recenze zatím nebudou.
 9. **TikTok** (v2): developers.tiktok.com → app → žádost o Content Posting API (audit trvá týdny).
