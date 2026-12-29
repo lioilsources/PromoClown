@@ -205,13 +205,18 @@ verzí postů na X, ostatní ne.
 
 | Region | Platforma | Čtení | Psaní | Verdikt |
 |---|---|---|---|---|
-| **Japonsko** | X/Twitter | placené | ✅ máme | Japonské varianty postů na X (`#インディーゲーム #シューティング`), přeložený tagline; Kirian je shmup = japonský žánr, tady je největší páka |
+| **Japonsko** | X/Twitter | placené | ✅ máme | Japonské varianty postů na X (`#インディーゲーム #STG #シューティング`), přeložený tagline; Kirian je shmup = japonský žánr, tady je největší páka |
+| | Dengeki Online (自薦他薦 indie) | — | e-mail/formulář | pitch médiu, ne komunita; přijímá tipy i od autorů (ověřeno 2026-12) |
 | | Mastodon (mstdn.jp, pawoo) | ✅ API | ✅ Postiz | pokrývá §3 |
 | | note.com | bez oficiálního API | — | ruční: delší článek o vývoji, jednou za čas |
 | | 5channel | ne | ne | skip |
-| **Korea** | Naver Search API (blog, cafearticle, news) | ✅ API, registrace na developers.naver.com | — | `naver-monitor`: kdo o hře píše; jen čtení |
-| | Naver Cafe / Blog, Ruliweb, DCInside | — | bez použitelného API | ruční; korejský text připraví agent |
-| **Brazílie** | Reddit r/gamesEcultura, r/brasil, r/brdev | ✅ máme | ruční | jen přidat subreddity do `reddit-monitor` |
+| **Korea** | Ruliweb, nástěnka „앱 / 인디 추천 홍보" | — | ruční | nástěnka přímo na promo indie her, chodí tam i shmupy sólo vývojářů (říjen 2026, ověřeno); nejlepší korejský kandidát |
+| | DCInside, galerie 인디게임 | — | ruční | „spotřebitelská" galerie; před postem přečíst připnutý návod pro vývojáře (홍보 온 개발자 필독) |
+| | Naver Search API (blog, cafearticle, news) | ✅ API, registrace na developers.naver.com | — | `naver-monitor`: kdo o hře píše; jen čtení |
+| | Naver Cafe / Blog | — | bez použitelného API | ruční; korejský text připraví agent |
+| **Brazílie** | Reddit r/gamesEcultura, r/brasil | ruční hledání (§4a) | ruční | odkazy v weekly-plan |
+| | Discord „Cafeteria Indie!" | — | ruční | portugalská komunita s kanálem pro mobilní hry, promo povolené (ověřeno 2026-12) |
+| | Steam skupina GameIndieBR | — | — | jen brazilské hry → skip |
 | | TabNews | ✅ REST API (open source) | login session | dev obsah, ne herní promo; nízká priorita |
 | | Discord/WhatsApp skupiny | — | — | ruční |
 | **Španělsky (LatAm, ES)** | r/argentina, r/mexico, r/es, r/videojuegos | ✅ máme | ruční | subreddity do monitoru |
@@ -224,15 +229,40 @@ verzí postů na X, ostatní ne.
 | | Pocket Gamer / TouchArcade fóra | bez API | — | ruční (TouchArcade Upcoming Games thread je pro iOS hry standard) |
 | **DE/AT/CH** | r/de, r/de_EDV; GameStar/Computerbase fóra | ✅ / ne | ruční | subreddity do monitoru; fóra ručně |
 | **FR** | r/france; jeuxvideo.com | ✅ / ne | ruční | totéž |
-| **PL** | r/Polska; Wykop (API v3 existuje?) | ✅ / ? | ruční | ověřit Wykop API |
+| **PL** | r/Polska, r/PolskaGry | ruční hledání (§4a) | ruční | odkazy v weekly-plan |
+| | Wykop, Mikroblog `#gry #indie #gamedev #tworczoscwlasna` | API v3 (klíč z Developer Dashboardu) | ruční | pravidla autopromo neověřena; před postem projít regulamin |
+| **Vietnam** | Voz.vn (herní sekce), Tinhte.vn (Game) | bez API | ruční | největší fóra (Tinhte 2024 řadí podle návštěvnosti) |
+| | Facebook skupiny o mobilních hrách | — | ruční | ve Vietnamu reálně hlavní kanál |
 | **CZ/SK** | r/czech, r/Slovakia; Games.cz, Zing, herní Discordy | ✅ / ne | ruční | subreddity do monitoru; české posty CZ (pravidlo už je) |
 | **NL / Nordics** | Tweakers.net, Flashback | bez API | — | ruční |
 
-Společný jmenovatel: **Reddit už pokrýváme**, stačí do `reddit-monitor`
-přidat regionální subreddity a do `PROMO_RULES.md` jazyk per subreddit.
+Společný jmenovatel: Reddit jen ručně (§4a). Regionální subreddity patří do
+odkazů ve weekly-plan, ne do `reddit-monitor`.
 Skutečně lokální platformy (Naver, note, fóra) nemají API pro psaní a
 self-promo tam vyžaduje člověka, který jazyk a normy zná — agent tam umí
 jen připravit text a přeložit ho.
+
+### 4a. Reddit API (ověřeno 2026-12-29 na support.reddithelp.com)
+
+- Responsible Builder Policy (aktualizace 2026-12-16): „You must request
+  access and get explicit approval before accessing any Reddit data“; nové
+  aplikace se staví na Developer Platform (Devvit), mimo něj jen výslovně
+  schválené případy. Promo vlastních placených appek je komerční účel →
+  chce písemný souhlas a smlouvu.
+- Changelog 2026-11-10 a 2026-12-10: od **12. 1. 2027** se odebírá přístup
+  neregistrovaným aplikacím, v **březnu 2027 končí zbytek veřejného Data API**.
+- Náš přístup Reddit zamítl. `reddit-monitor` proto neběží a nepoběží;
+  náhrada jsou ruční vyhledávací odkazy ve `deploy/spark/cron/weekly-plan.md`.
+
+### 4b. Kirian v PL, BR, VN, KR, JP (stav 2026-12-29, od Kirian session)
+
+- Hra (iOS, Android, Steam), texty pro obchody i Steam stránka jsou přeložené
+  do pl, pt-BR, vi, ko, ja.
+- App Store a Google Play s těmito jazyky ještě nevyšly → regionální promo
+  zatím odkazuje jen na Steam.
+- Ve Steamworks chybí zaškrtnutá polština v „supported languages“; doplnit
+  před promem na Wykopu.
+- Pass na fóra neposílat: nákup napříč appkami tam vyzní jako reklama.
 
 ## 5. Globální indie/dev platformy (mimo sociální sítě)
 
@@ -254,8 +284,8 @@ dřív, než poběží týden základní provoz.
 
 ## 6. Pořadí podle dosah/hodina práce
 
-1. **Reddit: regionální subreddity + jazyk** (0 kódu, jen `PROMO_RULES.md`
-   a seznam subredditů pro weekly-plan) — hned.
+1. **Reddit: regionální subreddity + jazyk** (0 kódu, seznam subredditů
+   ve weekly-plan) — hotovo 2026-12-29 pro PL a BR.
 2. **Japonské posty na X** (0 kódu; pravidlo „u shmupu vždy JP varianta")
    — hned, po připojení X.
 3. **Telegram kanál + diskusní skupina** + `telegram-monitor` (~0,5 dne;
@@ -305,7 +335,7 @@ s podporou agenta (připraví a přeloží text), nebo skip.
   jen odkazy; existence Cafe write API a jeho podmínky.
 - note.com: potvrdit, že oficiální API není.
 - TabNews: `GET /api/v1/contents` tvar, pravidla pro promo.
-- Wykop API v3, Menéame API, Taringa stav.
+- Wykop: pravidla autopromo; Menéame API, Taringa stav.
 - Luanti ContentDB API pro recenze (`/api/packages/<author>/<name>/`?).
 - Mastodon: `mastodon.gamedev.place` existence a pravidla; JP instance a
   jejich pravidla pro propagaci.
