@@ -1,6 +1,6 @@
 /bin/
 /data/
-/run/
+/run
 *.db
 *.db-shm
 *.db-wal

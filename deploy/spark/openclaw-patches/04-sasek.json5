@@ -1,0 +1,18 @@
+// The `sasek` agent: answers the turns sasek-brain pulls from JODA. It has no
+// tools at all: whatever it knows arrives in the prompt. That includes
+// memory_search, which would carry text from one conversation into another.
+{
+  agents: {
+    entries: {
+      // The heartbeat, cron jobs and the Telegram channel stay with main.
+      main: { default: true },
+      sasek: {
+        name: "sasek",
+        workspace: "~/.openclaw/workspace-sasek",
+        model: { primary: "litellm/openclaw-default" },
+        skills: [],
+        tools: { deny: ["*"] },
+      },
+    },
+  },
+}

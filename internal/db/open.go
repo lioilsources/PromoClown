@@ -5,6 +5,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"io/fs"
 	"time"
 
 	"github.com/golang-migrate/migrate/v4"
@@ -26,9 +27,12 @@ func FormatTime(t time.Time) string { return t.UTC().Truncate(time.Second).Forma
 // ParseTime reads a stored timestamp.
 func ParseTime(s string) (time.Time, error) { return time.Parse(TimeFormat, s) }
 
-// Open opens the SQLite database at path (":memory:" works for tests) and
+// Open opens the promo database at path (":memory:" works for tests) and
 // applies pending migrations.
-func Open(path string) (*sql.DB, error) {
+func Open(path string) (*sql.DB, error) { return OpenFS(path, migrations) }
+
+// OpenFS is Open for another database with its own migrations/ directory.
+func OpenFS(path string, fsys fs.FS) (*sql.DB, error) {
 	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
 	if path != ":memory:" {
 		dsn += "&_pragma=journal_mode(WAL)"
@@ -41,15 +45,15 @@ func Open(path string) (*sql.DB, error) {
 	// database only exists on the connection that created it.
 	conn.SetMaxOpenConns(1)
 
-	if err := migrateUp(conn); err != nil {
+	if err := migrateUp(conn, fsys); err != nil {
 		conn.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	return conn, nil
 }
 
-func migrateUp(conn *sql.DB) error {
-	src, err := iofs.New(migrations, "migrations")
+func migrateUp(conn *sql.DB, fsys fs.FS) error {
+	src, err := iofs.New(fsys, "migrations")
 	if err != nil {
 		return err
 	}

@@ -41,6 +41,21 @@ func TestParse(t *testing.T) {
 	}
 }
 
+func TestIsCommand(t *testing.T) {
+	for in, want := range map[string]bool{
+		"ok 12": true, "OK #12": true, "/ok@ol1n_bot 12": true, "ok 12 at 2027-01-06T10:00": true, "ok 12 2027-01-06 10:00": true,
+		"no 12 too salesy": true, "ne 3": true, "ne #3 moc reklamní": true, "ano 12": true, "edit 12": true,
+		"edit 12 First\nSecond": true, "list": true, "/start": true, "ok 1\nok 2": true, "at 12 2027-01-06T10:00": true,
+		"Ne, to pošli zítra": false, "ne 3 dny nestačí": false, "ano 5 lidí přijde": false, "ok 12 lidí přijde": false,
+		"ok": false, "ok, díky": false, "list mi věci na zítra": false, "help mi s mailem": false, "hotovo": false,
+		"show 3 best posts": false, "Zhasni světla": false, "/brief": false, "12": false, "": false,
+	} {
+		if got := IsCommand(in); got != want {
+			t.Errorf("IsCommand(%q) = %t, want %t", in, got, want)
+		}
+	}
+}
+
 func TestCallback(t *testing.T) {
 	data := CallbackData("ok", 123456, 42)
 	if len(data) > 64 {

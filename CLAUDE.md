@@ -5,8 +5,7 @@
 Promo assistant for Ol1n's apps. An OpenClaw agent on the DGX Spark proposes
 posts and reports reviews and mentions over Telegram; nothing is published
 until a human approves the exact text in a separate Telegram approval bot.
-Implements `Prompts/00-OPENCLAW_PROMO_PLAN.md`; deviations and the reasons for
-them are listed in README.md.
+Plan: `Prompts/00-OPENCLAW_PROMO_PLAN.md`; deviations are in README.md.
 
 ```
 Spark (arm64)                          JODA (amd64, 3.8 GB RAM)
@@ -33,17 +32,17 @@ make deploy-promo-api | deploy-postiz | deploy-spark
 ```
 cmd/promo-api          server: API + approval bot + publisher + retention (subcommands: serve, check, publish-once, sync-once)
 cmd/promo              agent/admin CLI over the API
-cmd/{store-reviews,store-metrics,youtube-comments,reddit-monitor,bluesky-mentions}   read-only monitors, JSON arrays to stdout
-cmd/promo-tribute      drains the tribute queue on the Spark (ComfyUI), leaves drafts
-cmd/promo-restyle      one photo → styled variants on ComfyUI (files + JSON only)
+cmd/{store-*,youtube-comments,reddit-monitor,bluesky-mentions}   read-only monitors, JSON arrays to stdout
+cmd/promo-{tribute,restyle}   Spark, ComfyUI: tribute queue → drafts; one photo → styled variants
 internal/db            migrations (golang-migrate, embedded), sqlc queries + generated code
 internal/core          domain: rules.go (limits, duplicates, slots), service.go (lifecycle, inbox)
 internal/api           HTTP handlers, token roles
 internal/approvals     Telegram approval bot (commands.go is pure and tested)
 internal/publisher     approved → Postiz, Postiz state → published/failed
 internal/restyle       ComfyUI restyle workflow and style blocks
-internal/postiz, telegram, client   thin HTTP clients
-internal/monitor/*     API clients behind the monitor CLIs
+internal/{postiz,telegram,client,monitor/*}   thin HTTP clients
+internal/sasek/*       personal agent (docs/sasek.md): turns, brief, chat, brain API; own sasek.db
+cmd/sasek-{brain,bench}   Spark worker pulling turns into OpenClaw; model bench over canned tools
 skills/*/SKILL.md      OpenClaw skills        workspace/   agent workspace files
 deploy/promo-api       JODA compose           deploy/postiz  Postiz compose (host-agnostic)
 deploy/spark           OpenClaw config example, env templates, units, cron prompts, scripts
@@ -62,6 +61,7 @@ projects.yaml          project seed (promo projects import)
 - The approval bot answers only allowlisted Telegram user ids in private chats.
 - Agent-created content that breaks a measurable rule is refused with 422 and
   every problem listed; humans editing drafts get warnings instead for duplicates.
+- `SASEK_BRAIN_TOKEN` opens only `/sasek/v1`; turn answers are sent escaped and without buttons.
 - Reddit mention text/author is blanked after `PROMO_REDDIT_RETENTION` (policy).
 
 ## Conventions

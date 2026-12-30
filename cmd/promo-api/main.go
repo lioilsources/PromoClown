@@ -56,6 +56,10 @@ type config struct {
 	tributeProject string
 
 	redditRetention time.Duration
+
+	// Šašek, the personal agent in the same chat. Off without a brain token.
+	brainToken, brokerURL, metricsCSV string
+	sasekProfiles                     []string
 }
 
 func env(key, def string) string {
@@ -127,6 +131,25 @@ func loadConfig() (config, error) {
 			continue
 		}
 		c.integrations[strings.TrimSpace(k)] = strings.TrimSpace(v)
+	}
+
+	c.brainToken = os.Getenv("SASEK_BRAIN_TOKEN")
+	c.brokerURL = env("SASEK_BROKER_URL", "")
+	c.metricsCSV = env("SASEK_METRICS_CSV", "")
+	c.sasekProfiles = splitList(env("SASEK_PROFILES", "llm"))
+	if c.brainToken != "" {
+		switch {
+		case len(c.brainToken) < 32:
+			bad("SASEK_BRAIN_TOKEN must have at least 32 characters (openssl rand -hex 32)")
+		case c.brainToken == c.agentToken || c.brainToken == c.adminToken:
+			bad("SASEK_BRAIN_TOKEN must differ from the promo tokens")
+		}
+		if c.brokerURL == "" {
+			bad("SASEK_BROKER_URL is required with SASEK_BRAIN_TOKEN")
+		}
+		if c.tgToken == "" {
+			bad("SASEK_BRAIN_TOKEN needs TELEGRAM_APPROVAL_BOT_TOKEN: both share one chat")
+		}
 	}
 
 	c.tributeProject = env("TRIBUTE_PROJECT", "tsumiki")
@@ -312,6 +335,27 @@ func serve(ctx context.Context, cfg config, log *slog.Logger) error {
 		log.Warn("publisher disabled: POSTIZ_API_URL/POSTIZ_API_KEY not set; approved posts will wait")
 	}
 
+	webhook := func(ctx context.Context, body []byte) {
+		if pub != nil {
+			pub.HandleWebhook(ctx, body)
+		}
+	}
+	handler := api.New(svc, api.Config{AgentToken: cfg.agentToken, AdminToken: cfg.adminToken, WebhookSecret: cfg.webhookSecret}, webhook, log)
+
+	var talk approvals.Conversation
+	if cfg.brainToken != "" {
+		agent, brain, closeSasek, err := startSasek(ctx, cfg, svc, log.With("component", "sasek"))
+		if err != nil {
+			return err
+		}
+		defer closeSasek()
+		talk = agent
+		mux := http.NewServeMux()
+		mux.Handle("/sasek/", brain)
+		mux.Handle("/", handler)
+		handler = mux
+	}
+
 	if cfg.tgToken != "" {
 		bot := approvals.New(svc, telegram.New(cfg.tgToken), approvals.Config{
 			ChatID:         cfg.tgChat,
@@ -319,6 +363,7 @@ func serve(ctx context.Context, cfg config, log *slog.Logger) error {
 			OffsetFile:     filepath.Join(filepath.Dir(cfg.dbPath), "telegram-offset"),
 			PostizURL:      cfg.postizUI,
 			TributeProject: cfg.tributeProject,
+			Conversation:   talk,
 		}, log.With("component", "approvals"), nudge)
 		go bot.Run(ctx)
 	} else {
@@ -327,14 +372,9 @@ func serve(ctx context.Context, cfg config, log *slog.Logger) error {
 
 	go maintain(ctx, svc, cfg, log)
 
-	webhook := func(ctx context.Context, body []byte) {
-		if pub != nil {
-			pub.HandleWebhook(ctx, body)
-		}
-	}
 	srv := &http.Server{
 		Addr:              cfg.addr,
-		Handler:           api.New(svc, api.Config{AgentToken: cfg.agentToken, AdminToken: cfg.adminToken, WebhookSecret: cfg.webhookSecret}, webhook, log),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {
@@ -344,7 +384,7 @@ func serve(ctx context.Context, cfg config, log *slog.Logger) error {
 		srv.Shutdown(shutdown)
 	}()
 	log.Info("promo-api listening", "addr", cfg.addr, "version", version, "db", cfg.dbPath,
-		"publisher", pub != nil, "approval_bot", cfg.tgToken != "")
+		"publisher", pub != nil, "approval_bot", cfg.tgToken != "", "sasek", cfg.brainToken != "")
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

@@ -24,6 +24,9 @@ services:
     volumes:
       # Snap Docker only sees $HOME and /media on JODA; ./data is under $HOME.
       - ${PROMO_DATA_DIR:-./data}:/data
+      # Export directory of the store-metrics collector, for the brief. The
+      # collector replaces the file, so the directory is mounted, not the file.
+      - ${SASEK_METRICS_DIR:-./data}:/metrics:ro
     ports:
       # LAN only. Snap Docker publishes around ufw, so the bind address is the
       # actual restriction. The Spark agent calls http://<joda-host>:8094.

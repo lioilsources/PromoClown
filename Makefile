@@ -3,9 +3,9 @@ LDFLAGS  = -s -w -X main.version=$(VERSION)
 
 # CLIs that run as OpenClaw skills on the DGX Spark (linux/arm64).
 # promo-tribute and promo-restyle run on the Spark because ComfyUI does; the
-# rest are the agent's skill CLIs.
+# rest are the agent's skill CLIs. sasek-brain is a service, not a skill.
 SKILL_CMDS = promo store-reviews store-metrics youtube-comments reddit-monitor bluesky-mentions \
-             promo-tribute promo-restyle
+             promo-tribute promo-restyle sasek-brain
 
 JODA        ?= joda
 SPARK       ?= spark
@@ -15,7 +15,7 @@ POSTIZ_HOST ?= spark
 
 # sqlc output is committed, so building never needs sqlc installed.
 generate:
-	sqlc generate
+	@command -v sqlc >/dev/null && sqlc generate || go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
 
 build:
 	@mkdir -p bin

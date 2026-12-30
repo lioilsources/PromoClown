@@ -76,6 +76,41 @@ func Parse(input string) (Command, error) {
 	return cmd, nil
 }
 
+// everyday holds verbs that are ordinary Czech words. Followed by a number and
+// more words they are more likely a sentence ("ne 3 dny nestačí") than an order.
+var everyday = map[string]bool{"ano": true, "ne": true, "hotovo": true, "znovu": true, "uprav": true, "presun": true}
+
+// IsCommand tells an order about posts from conversation, for a chat that
+// has both: a known verb with a post number, or list/help on their own.
+// When in doubt it is conversation, which cannot approve or reject anything.
+func IsCommand(input string) bool {
+	first, _, _ := strings.Cut(strings.TrimSpace(input), "\n")
+	m := commandRe.FindStringSubmatch(first)
+	if m == nil {
+		return false
+	}
+	word := strings.ToLower(m[1])
+	verb, known := aliases[word]
+	rest := strings.TrimSpace(m[3])
+	switch {
+	case !known:
+		return false
+	case verb == "list" || verb == "help":
+		return m[2] == "" && rest == ""
+	case m[2] == "":
+		return false
+	case rest == "":
+		return true
+	case everyday[word] && !strings.Contains(first, "#"):
+		return false
+	case verb == "ok" || verb == "retry" || verb == "at":
+		return strings.HasPrefix(strings.ToLower(rest), "at ") || rest[0] >= '0' && rest[0] <= '9'
+	case verb == "show":
+		return false
+	}
+	return true
+}
+
 // ParseMany reads a message with one command per line, so several posts can
 // be approved or moved in one message. A message whose first line is an edit
 // is one command: the edit text may span lines.
@@ -114,7 +149,7 @@ func CallbackData(verb string, id, revision int64) string {
 // ParseCallback reads what CallbackData wrote.
 func ParseCallback(data string) (Command, error) {
 	parts := strings.Split(data, ":")
-	if len(parts) != 3 || (parts[0] != "ok" && parts[0] != "no") {
+	if len(parts) != 3 || (parts[0] != "ok" && parts[0] != "no" && parts[0] != "show") {
 		return Command{}, fmt.Errorf("unknown callback %q", data)
 	}
 	id, err1 := strconv.ParseInt(parts[1], 10, 64)
