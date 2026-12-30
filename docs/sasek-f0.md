@@ -72,7 +72,9 @@ Verze 2026.9.4, spouštěno přes `systemd-run --user` s tokenem gateway z `Envi
 | ukončení klienta (SIGTERM) | **běh pokračuje**, model generoval dál ještě asi 40 s |
 
 - Prompt agenta `main` má 22 tisíc tokenů. Agent `sasek` má mít vlastní krátký workspace.
-- Zrušení běhu: gateway zná `sessions.abort` a `chat.abort`. Vyzkoušení je zařazené na večer 30. 12., výsledek se doplní sem. Potřebuje ho až `/stop` ve F2.
+- Zrušení běhu z jiného klienta **neprošlo** (30. 12., 19:17). `openclaw gateway call sessions.abort` vrátil `unauthorized`, model psal dál a běh doběhl celý za 68 s.
+- Důvod podle zdrojáku OpenClaw 2026.9.4: běh smí zrušit jen spojení nebo zařízení, které ho spustilo, nebo klient s právem `operator.admin`. Každé volání CLI je nové spojení.
+- Důsledek pro `/stop` ve F2: `sasek-brain` má běh spouštět i rušit po jednom vlastním WebSocket spojení s gateway, ne přes `openclaw agent`. Právo `operator.admin` kvůli tomu nedostane. Tahle cesta zatím vyzkoušená není, ověří se na začátku F2.
 
 ## 5. `webhand`
 
