@@ -9,3 +9,12 @@ sql:
         out: internal/db
         emit_json_tags: false
         emit_empty_slices: true
+  - engine: sqlite
+    schema: internal/sasek/db/migrations
+    queries: internal/sasek/db/queries
+    gen:
+      go:
+        package: db
+        out: internal/sasek/db
+        emit_json_tags: false
+        emit_empty_slices: true

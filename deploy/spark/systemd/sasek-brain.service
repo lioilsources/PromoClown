@@ -1,0 +1,20 @@
+[Unit]
+Description=Šašek: answers chat turns from promo-api with the local model
+Wants=network-online.target
+After=network-online.target openclaw-gateway.service
+
+[Service]
+# OPENCLAW_GATEWAY_TOKEN for the openclaw CLI.
+EnvironmentFile=%h/.config/promoclown/openclaw.env
+EnvironmentFile=%h/.config/promoclown/sasek.env
+Environment=PATH=%h/.local/bin:%h/.openclaw/bin:/usr/local/bin:/usr/bin:/bin
+Environment=SPARK_SESSION=sasek
+# The agent's bot token has no business in this process.
+UnsetEnvironment=TELEGRAM_AGENT_BOT_TOKEN
+ExecStart=%h/.local/bin/sasek-brain
+Restart=always
+RestartSec=10
+MemoryMax=1G
+
+[Install]
+WantedBy=default.target

@@ -172,17 +172,70 @@ func (c *Client) GetUpdates(ctx context.Context, offset int64, timeoutSec int) (
 }
 
 func (c *Client) SendMessage(ctx context.Context, chatID int64, html string, kb *Keyboard) (Message, error) {
+	return c.Send(ctx, chatID, html, SendOptions{Keyboard: kb})
+}
+
+// SendOptions are the optional parts of a text message.
+type SendOptions struct {
+	Keyboard *Keyboard
+	ReplyTo  int64 // message id; sent without the quote if it is gone
+	Silent   bool
+}
+
+// Send posts an HTML message.
+func (c *Client) Send(ctx context.Context, chatID int64, html string, opt SendOptions) (Message, error) {
 	params := map[string]any{
 		"chat_id":              chatID,
 		"text":                 html,
 		"parse_mode":           "HTML",
 		"link_preview_options": map[string]bool{"is_disabled": true},
 	}
-	if kb != nil {
-		params["reply_markup"] = kb
+	if opt.Keyboard != nil {
+		params["reply_markup"] = opt.Keyboard
+	}
+	if opt.ReplyTo != 0 {
+		params["reply_parameters"] = map[string]any{"message_id": opt.ReplyTo, "allow_sending_without_reply": true}
+	}
+	if opt.Silent {
+		params["disable_notification"] = true
 	}
 	var out Message
 	return out, c.call(ctx, "sendMessage", params, &out)
+}
+
+// React puts one emoji on a message.
+func (c *Client) React(ctx context.Context, chatID, messageID int64, emoji string) error {
+	return c.call(ctx, "setMessageReaction", map[string]any{
+		"chat_id": chatID, "message_id": messageID,
+		"reaction": []map[string]string{{"type": "emoji", "emoji": emoji}},
+	}, nil)
+}
+
+// SendSticker uploads a WEBP sticker without a sound.
+func (c *Client) SendSticker(ctx context.Context, chatID int64, name string, webp []byte) error {
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	for k, v := range map[string]string{"chat_id": strconv.FormatInt(chatID, 10), "disable_notification": "true"} {
+		if err := mw.WriteField(k, v); err != nil {
+			return err
+		}
+	}
+	part, err := mw.CreateFormFile("sticker", name+".webp")
+	if err != nil {
+		return err
+	}
+	if _, err := part.Write(webp); err != nil {
+		return err
+	}
+	if err := mw.Close(); err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint("sendSticker"), &body)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	return c.send(req, nil)
 }
 
 // SendMedia uploads a photo or video with an HTML caption (max 1024 chars).

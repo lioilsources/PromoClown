@@ -33,6 +33,18 @@ type Config struct {
 	// TributeProject is the project a picture sent to the bot belongs to
 	// unless its caption names another with "#slug".
 	TributeProject string
+	// Conversation takes everything that is not an order about posts. Nil
+	// keeps the bot approvals-only.
+	Conversation Conversation
+}
+
+// Conversation is the personal agent behind the same chat. It only ever sees
+// allowlisted users in a private chat.
+type Conversation interface {
+	Message(ctx context.Context, m *telegram.Message)
+	// Callback reports whether the button was one of its own.
+	Callback(ctx context.Context, cq *telegram.CallbackQuery) bool
+	Help() string
 }
 
 type Bot struct {
@@ -159,6 +171,9 @@ func (b *Bot) handle(ctx context.Context, u telegram.Update) {
 			b.tg.AnswerCallback(ctx, cq.ID, "Nepovoleno")
 			return
 		}
+		if b.cfg.Conversation != nil && b.cfg.Conversation.Callback(ctx, cq) {
+			return
+		}
 		cmd, err := ParseCallback(cq.Data)
 		if err != nil {
 			b.tg.AnswerCallback(ctx, cq.ID, "?")
@@ -189,6 +204,10 @@ func (b *Bot) handle(ctx context.Context, u telegram.Update) {
 				return
 			}
 			b.handlePhoto(ctx, m)
+			return
+		}
+		if b.cfg.Conversation != nil && !IsCommand(m.Text) {
+			b.cfg.Conversation.Message(ctx, m)
 			return
 		}
 		cmds, err := ParseMany(m.Text)
@@ -252,6 +271,9 @@ func (b *Bot) execute(ctx context.Context, cmd Command, from telegram.User) resu
 	actor := fmt.Sprintf("telegram:%d", from.ID)
 	switch cmd.Verb {
 	case "help":
+		if b.cfg.Conversation != nil {
+			return result{text: b.cfg.Conversation.Help() + "\n\n" + helpText}
+		}
 		return result{text: helpText}
 
 	case "list":
