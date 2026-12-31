@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/lioilsources/promoclown/internal/sasek"
 )
@@ -48,6 +49,20 @@ type Report struct {
 	Output  string `json:"output,omitempty"`
 	Error   string `json:"error,omitempty"`
 	Retry   bool   `json:"retry,omitempty"`
+}
+
+type ToolCall struct {
+	Account string          `json:"account,omitempty"`
+	Args    json.RawMessage `json:"args"`
+}
+
+// ToolResult: status waiting means the owner has a card in the chat; rejected
+// means the gate said no, with the reason.
+type ToolResult struct {
+	Action int64  `json:"action"`
+	Status string `json:"status"`
+	Reason string `json:"reason,omitempty"`
+	Result string `json:"result,omitempty"`
 }
 
 // New serves everything below /sasek/.
@@ -145,6 +160,44 @@ func New(svc *sasek.Service, cfg Config, log *slog.Logger) http.Handler {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	brain("POST /sasek/v1/tools/{name}", func(w http.ResponseWriter, r *http.Request) {
+		var call ToolCall
+		if !decode(w, r, &call) {
+			return
+		}
+		a, err := svc.Propose(r.Context(), r.PathValue("name"), call.Account, call.Args)
+		switch {
+		case errors.Is(err, sasek.ErrBadCall):
+			reply(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
+			return
+		case errors.Is(err, sasek.ErrNoTurn):
+			reply(w, http.StatusConflict, map[string]string{"error": err.Error()})
+			return
+		case err != nil:
+			fail(w, err)
+			return
+		}
+		// Whatever needs no approval is usually over in a moment.
+		for i := 0; i < 40 && (a.Status == "approved" || a.Status == "running"); i++ {
+			select {
+			case <-r.Context().Done():
+				return
+			case <-time.After(500 * time.Millisecond):
+			}
+			if a, err = svc.Action(r.Context(), a.ID); err != nil {
+				fail(w, err)
+				return
+			}
+		}
+		reply(w, http.StatusOK, ToolResult{Action: a.ID, Status: a.Status, Reason: a.Reason, Result: a.Result})
+	})
+	// Named so that nobody adds them by accident: approving and the vault are
+	// the owner's, the brain gets a clear no.
+	for _, p := range []string{"/sasek/v1/actions/", "/sasek/v1/vault/"} {
+		brain(p, func(w http.ResponseWriter, _ *http.Request) {
+			reply(w, http.StatusForbidden, map[string]string{"error": "only the owner, in the chat"})
+		})
+	}
 	return mux
 }
 

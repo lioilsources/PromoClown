@@ -1,0 +1,8 @@
+# sasek-exec: the only container with the vault key. Both binaries come from
+# deploy.sh; sops is built from its Go module, so go.sum/sumdb vouch for it.
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY bin/sops /usr/local/bin/sops
+COPY bin/sasek-exec /usr/local/bin/sasek-exec
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD ["/usr/local/bin/sasek-exec", "healthcheck"]
+ENTRYPOINT ["/usr/local/bin/sasek-exec"]
+CMD ["serve"]

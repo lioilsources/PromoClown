@@ -41,8 +41,8 @@ internal/approvals     Telegram approval bot (commands.go is pure and tested)
 internal/publisher     approved → Postiz, Postiz state → published/failed
 internal/restyle       ComfyUI restyle workflow and style blocks
 internal/{postiz,telegram,client,monitor/*}   thin HTTP clients
-internal/sasek/*       personal agent (docs/sasek.md): turns, brief, chat, brain API; own sasek.db
-cmd/sasek-{brain,bench}   Spark worker pulling turns into OpenClaw; model bench over canned tools
+internal/sasek/*       personal agent (docs/sasek.md): turns, brief, chat, gate (policy, permit, runner), vault + executor; own sasek.db
+cmd/sasek{,-brain,-exec,ctl,-bench}   agent's only tool; Spark worker; vault + actions (JODA); vault check; model bench
 skills/*/SKILL.md      OpenClaw skills        workspace/   agent workspace files
 deploy/promo-api       JODA compose           deploy/postiz  Postiz compose (host-agnostic)
 deploy/spark           OpenClaw config example, env templates, units, cron prompts, scripts
@@ -62,6 +62,7 @@ projects.yaml          project seed (promo projects import)
 - Agent-created content that breaks a measurable rule is refused with 422 and
   every problem listed; humans editing drafts get warnings instead for duplicates.
 - `SASEK_BRAIN_TOKEN` opens only `/sasek/v1`; turn answers are sent escaped and without buttons.
+- Šašek acts only through the gate: `policy` ceilings and prohibitions are code, the vault key is mounted only into `sasek-exec`, an action revision runs at most once and is never retried.
 - Reddit mention text/author is blanked after `PROMO_REDDIT_RETENTION` (policy).
 
 ## Conventions
@@ -71,8 +72,7 @@ projects.yaml          project seed (promo projects import)
 - sqlc nullable filters use `CAST(sqlc.narg('x') AS TEXT)` so the parameter gets a real type.
 - `core` returns `*ValidationError` (422), wraps `ErrNotFound` (404) and `ErrConflict` (409).
 - Single DB connection (`SetMaxOpenConns(1)`): inside `inTx` use only the `q` passed in, never `s.q`, or it deadlocks.
-- Monitor CLIs print `[]`, never `null`; a source without credentials is skipped
-  with exit 0; secrets come from env only (never flags).
+- Monitor CLIs print `[]`, never `null`; a source without credentials is skipped with exit 0; secrets come from env only (never flags).
 - Odchylka od lang.md: bot UI text is Czech; skills and workspace files (read by the agent) are English.
 
 ## Kam dál

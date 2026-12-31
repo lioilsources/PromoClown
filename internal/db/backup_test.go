@@ -24,7 +24,7 @@ func TestBackup(t *testing.T) {
 	start := time.Date(2026, 9, 11, 3, 0, 0, 0, time.UTC)
 	var last string
 	for i := 0; i < 3; i++ {
-		if last, err = Backup(ctx, conn, backups, 2, start.Add(time.Duration(i)*time.Hour)); err != nil {
+		if last, err = Backup(ctx, conn, backups, "promo", 2, start.Add(time.Duration(i)*time.Hour)); err != nil {
 			t.Fatal(err)
 		}
 	}

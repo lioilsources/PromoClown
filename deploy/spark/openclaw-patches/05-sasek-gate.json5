@@ -1,0 +1,16 @@
+// The gate is up: `sasek` gets the shell, but the approvals allowlist of this
+// agent holds one binary, ~/.local/bin/sasek (setup-openclaw.sh). Everything
+// that binary may do is decided on JODA.
+{
+  agents: {
+    entries: {
+      sasek: {
+        tools: {
+          allow: ["exec"],
+          deny: [],
+          exec: { host: "gateway", mode: "allowlist" },
+        },
+      },
+    },
+  },
+}
