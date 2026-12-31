@@ -49,7 +49,7 @@ Bez `SASEK_BRAIN_TOKEN` je Šašek vypnutý a bot se chová jako dřív.
 
 Patch 04 zároveň výslovně připisuje heartbeat, Telegram a systémové úlohy agentovi `main`. Se dvěma agenty je OpenClaw sám nepřiřadí a heartbeat by zdědil i `sasek`. Kontrola: `openclaw cron list --all` nesmí ukázat `heartbeat-sasek`.
 
-Zapnuto od 31. 12. 2026.
+Zapnuto od 31. 12. 2026, brána taky.
 
 Brána navíc: na JODĚ `SASEK_PERMIT_KEY` a `COMPOSE_PROFILES=sasek`, soubory trezoru ve `vault/`, `docker compose run --rm sasek-exec keygen`. Na SPARKu patch `05-sasek-gate.json5` a `openclaw approvals allowlist add --agent sasek ~/.local/bin/sasek`.
 

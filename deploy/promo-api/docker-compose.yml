@@ -62,8 +62,9 @@ services:
       - ./keys:/keys
       - ./journal:/journal
     read_only: true
+    # No no-new-privileges: under snap Docker the exec then fails with "operation
+    # not permitted". The user is not root and the image has no setuid binary.
     cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
     mem_limit: 192m
     logging:
       driver: json-file
