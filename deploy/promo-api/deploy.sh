@@ -34,11 +34,12 @@ fi
 chmod 600 .env
 mkdir -p data
 docker compose up -d --build
+# </dev/null: exec -T would otherwise read the rest of this script.
 for _ in $(seq 1 20); do
-    if docker compose exec -T promo-api promo-api healthcheck 2>/dev/null; then
+    if docker compose exec -T promo-api promo-api healthcheck </dev/null 2>/dev/null; then
         break
     fi
     sleep 1
 done
-docker compose exec -T promo-api promo-api check
+docker compose exec -T promo-api promo-api check </dev/null
 REMOTE

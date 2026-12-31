@@ -1,11 +1,18 @@
 // The `sasek` agent: answers the turns sasek-brain pulls from JODA. It has no
 // tools at all: whatever it knows arrives in the prompt. That includes
 // memory_search, which would carry text from one conversation into another.
+//
+// With two agents OpenClaw no longer guesses an owner, so everything that
+// belonged to the only agent is assigned to main here. Without the heartbeat
+// owner sasek would inherit main's evening check. Safe to apply repeatedly.
 {
   agents: {
+    ownership: "explicit",
+    defaults: {
+      heartbeat: { agentId: "main" },
+      systemAgent: { agentId: "main" },
+    },
     entries: {
-      // The heartbeat, cron jobs and the Telegram channel stay with main.
-      main: { default: true },
       sasek: {
         name: "sasek",
         workspace: "~/.openclaw/workspace-sasek",
@@ -15,4 +22,6 @@
       },
     },
   },
+  bindings: [{ agentId: "main", match: { channel: "telegram", accountId: "*" } }],
+  talk: { agentId: "main" },
 }

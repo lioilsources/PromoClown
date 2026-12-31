@@ -26,6 +26,10 @@ Bez `SASEK_BRAIN_TOKEN` je Šašek vypnutý a bot se chová jako dřív.
 2. SPARK: `make deploy-spark`, do `~/.config/promoclown/sasek.env` stejný token a adresa JODY.
 3. SPARK, agent v OpenClaw: `openclaw config patch --file ~/.config/promoclown/openclaw-patches/04-sasek.json5`, restart gateway, znovu `make deploy-spark` (spustí `sasek-brain`).
 
+Patch 04 zároveň výslovně připisuje heartbeat, Telegram a systémové úlohy agentovi `main`. Se dvěma agenty je OpenClaw sám nepřiřadí a heartbeat by zdědil i `sasek`. Kontrola: `openclaw cron list --all` nesmí ukázat `heartbeat-sasek`.
+
+Zapnuto od 31. 12. 2026.
+
 Vypnutí: smazat token na JODĚ a znovu nasadit.
 
 ## Kde hledat chybu
