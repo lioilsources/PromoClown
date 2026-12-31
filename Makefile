@@ -3,15 +3,17 @@ LDFLAGS  = -s -w -X main.version=$(VERSION)
 
 # CLIs that run as OpenClaw skills on the DGX Spark (linux/arm64).
 # promo-tribute and promo-restyle run on the Spark because ComfyUI does; the
-# rest are the agent's skill CLIs. sasek-brain is a service, not a skill.
+# rest are the agent's skill CLIs. sasek-brain is a service, sasek is the tool of the sasek agent.
 SKILL_CMDS = promo store-reviews store-metrics youtube-comments reddit-monitor bluesky-mentions \
-             promo-tribute promo-restyle sasek-brain
+             promo-tribute promo-restyle sasek-brain sasek
 
 JODA        ?= joda
 SPARK       ?= spark
 POSTIZ_HOST ?= spark
 
-.PHONY: generate build test vet spark-bins deploy-promo-api deploy-postiz deploy-spark clean
+VAULT ?= ../SasekTrezor
+
+.PHONY: deploy-vault generate build test vet spark-bins deploy-promo-api deploy-postiz deploy-spark clean
 
 # sqlc output is committed, so building never needs sqlc installed.
 generate:
@@ -37,6 +39,10 @@ spark-bins:
 # promo-api + approval bot + publisher on JODA (binary cross-compiled here).
 deploy-promo-api:
 	./deploy/promo-api/deploy.sh $(JODA)
+
+# Accounts and grants from the private vault repo to JODA.
+deploy-vault:
+	./deploy/vault/deploy.sh $(VAULT) $(JODA)
 
 # Postiz + Temporal. Needs ~3 GB RAM, which JODA does not have.
 deploy-postiz:

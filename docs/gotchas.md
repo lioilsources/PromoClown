@@ -15,3 +15,4 @@ Moved from CLAUDE.md. Project traps that are not visible in the code.
 - OpenClaw (2026.9): HEARTBEAT.md is imported into the heartbeat job scratch by
   `openclaw doctor --fix`; silent reply token is `NO_REPLY`; TOOLS.md is retired
   (tools live in AGENTS.md); exec is restricted by `openclaw approvals allowlist`.
+- Snap Docker na JODĚ a `security_opt: no-new-privileges`: kontejner skončí na „exec …: operation not permitted“ a restartuje se dokola. Volbu vynech, stačí `user:`, `cap_drop: [ALL]` a `read_only: true` (ověřeno 31. 12. 2026).

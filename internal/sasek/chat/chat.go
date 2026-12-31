@@ -37,6 +37,8 @@ type Config struct {
 	Sources brief.Sources
 	// Profiles are the broker profiles in which the brain has a model.
 	Profiles []string
+	// VaultDir is where [Povolit vždy…] writes grants; "" = the gate is off.
+	VaultDir string
 	Tick     time.Duration
 	Now      func() time.Time
 }
@@ -61,6 +63,7 @@ func (c *Chat) Run(ctx context.Context) {
 	defer ticker.Stop()
 	for {
 		c.deliver(ctx)
+		c.cards(ctx)
 		c.morning(ctx)
 		select {
 		case <-ctx.Done():
@@ -72,10 +75,16 @@ func (c *Chat) Run(ctx context.Context) {
 }
 
 func (c *Chat) Help() string {
-	return `<b>Šašek</b>
+	help := `<b>Šašek</b>
 Napiš cokoli, odpoví model na SPARKu.
 <code>/brief</code> přehled dne · <code>/stav</code> stroje a model
 <code>/log 7</code> poslední dny · <code>/cisto</code> nová konverzace`
+	if c.cfg.VaultDir != "" {
+		help += `
+<code>/granty</code> co smím · <code>/stop</code> zastavit akce · <code>/jed</code> pokračovat
+<code>/nanecisto</code> akce jen vypsat · <code>/duo velke</code> kdy mluví dvojice`
+	}
+	return help
 }
 
 // Messages ------------------------------------------------------------------------
@@ -94,6 +103,9 @@ func (c *Chat) Message(ctx context.Context, m *telegram.Message) {
 
 func (c *Chat) command(ctx context.Context, chat int64, text string) {
 	fields := strings.Fields(text)
+	if c.cfg.VaultDir != "" && c.gateCommand(ctx, chat, fields) {
+		return
+	}
 	name, _, _ := strings.Cut(strings.ToLower(fields[0]), "@")
 	switch name {
 	case "/brief":
@@ -161,6 +173,24 @@ func (c *Chat) unavailable(ctx context.Context, turnID int64) (string, *telegram
 		return "💤 Model teď nejede: " + html.EscapeString(st.Busy) + ". Odpovím, jakmile naběhne.", nil
 	}
 	var sb strings.Builder
+	if len(st.Active) > 0 {
+		jobs := short(st.Active[0].Title, 50)
+		if len(st.Active) > 1 {
+			jobs += " a další"
+		}
+		talk := c.decide(ctx, decision{
+			source: "broker", ref: fmt.Sprint(turnID), kind: "prepnuti-modelu", question: "Přepnout na model hned?",
+			facts: map[string]string{"jobs": jobs, "minutes": "20"}, seed: turnID,
+			options: []Option{
+				{"wait", "Počkám", "odpověď přijde, až model naběhne", true},
+				{"switch", "Přepni teď", "přeruší běžící úlohy na 20 minut", false},
+			},
+			recommended: "wait", banana: "switch",
+		})
+		if talk != "" {
+			sb.WriteString(talk + "\n")
+		}
+	}
 	sb.WriteString("💤 Model teď nejede. " + brief.Machine(st, c.cfg.Now(), c.cfg.Sources.Loc) + ".")
 	if len(st.Active) > 0 {
 		sb.WriteString("\n\nPřepnutí na 20 minut přeruší:")
@@ -183,14 +213,20 @@ func (c *Chat) Callback(ctx context.Context, cq *telegram.CallbackQuery) bool {
 	if !ours {
 		return false
 	}
-	verb, rawID, _ := strings.Cut(data, ":")
-	id, err := strconv.ParseInt(rawID, 10, 64)
-	toast := "?"
+	parts := strings.Split(data+"::", ":")
+	verb := parts[0]
+	id, err := strconv.ParseInt(parts[1], 10, 64)
+	revision, _ := strconv.ParseInt(parts[2], 10, 64)
+	toast, keep := "?", false
 	if err == nil {
 		switch verb {
+		case "ok", "no", "always", "grant", "nogrant":
+			toast, keep = c.gateCallback(ctx, verb, id, revision)
 		case "wait":
+			c.choose(ctx, "broker", id, verb)
 			toast = "Dobře, odpovím sám"
 		case "switch":
+			c.choose(ctx, "broker", id, verb)
 			switch err := c.svc.RequestSwitch(ctx, id); {
 			case err == nil:
 				toast = "Říkám si o model"
@@ -205,7 +241,7 @@ func (c *Chat) Callback(ctx context.Context, cq *telegram.CallbackQuery) bool {
 	if err := c.tg.AnswerCallback(ctx, cq.ID, toast); err != nil {
 		c.log.Debug("answer callback", "err", err)
 	}
-	if cq.Message != nil {
+	if cq.Message != nil && !keep {
 		if err := c.tg.ClearKeyboard(ctx, cq.Message.Chat.ID, cq.Message.MessageID); err != nil {
 			c.log.Debug("clear keyboard", "err", err)
 		}
@@ -237,6 +273,12 @@ func (c *Chat) status(ctx context.Context) string {
 	if n, err := c.svc.Queued(ctx); err == nil && n > 0 {
 		fmt.Fprintf(&sb, "\nVe frontě zpráv: %d", n)
 	}
+	if on, err := c.svc.Frozen(ctx); err == nil && on {
+		sb.WriteString("\n🛑 Akce stojí, pokračovat: /jed")
+	}
+	if on, err := c.svc.DryRun(ctx); err == nil && on {
+		sb.WriteString("\n🧪 Akce běží jen nanečisto")
+	}
 	return sb.String()
 }
 
@@ -246,17 +288,38 @@ func (c *Chat) history(ctx context.Context, days int) string {
 		c.log.Error("log", "err", err)
 		return "💥 Historii teď nepřečtu."
 	}
-	if len(turns) == 0 {
+	actions, err := c.svc.ActionsSince(ctx, c.cfg.Now().AddDate(0, 0, -days))
+	if err != nil {
+		c.log.Error("log", "err", err)
+		return "💥 Historii teď nepřečtu."
+	}
+	if len(turns)+len(actions) == 0 {
 		return "Nic."
 	}
 	marks := map[string]string{"queued": "⏳", "running": "⚙️", "done": "✅", "failed": "💥", "cancelled": "🗑"}
+	when := func(at string) string {
+		if t, err := promodb.ParseTime(at); err == nil {
+			return t.In(c.cfg.Sources.Loc).Format("2.1. 15:04")
+		}
+		return at
+	}
 	var sb strings.Builder
 	for _, t := range turns {
-		when := t.CreatedAt
-		if at, err := promodb.ParseTime(t.CreatedAt); err == nil {
-			when = at.In(c.cfg.Sources.Loc).Format("2.1. 15:04")
+		fmt.Fprintf(&sb, "%s %s %s\n", marks[t.Status], when(t.CreatedAt), html.EscapeString(short(t.Input, 80)))
+	}
+	if len(actions) > 0 {
+		sb.WriteString("\n<b>Akce</b>\n")
+	}
+	for i, a := range actions {
+		if i == 30 {
+			fmt.Fprintf(&sb, "… a dalších %d", len(actions)-i)
+			break
 		}
-		fmt.Fprintf(&sb, "%s %s %s\n", marks[t.Status], when, html.EscapeString(short(t.Input, 80)))
+		fmt.Fprintf(&sb, "#%d %s %s: %s", a.ID, when(a.CreatedAt), html.EscapeString(a.Tool), a.Status)
+		if a.Reason != "" {
+			sb.WriteString(" (" + html.EscapeString(short(a.Reason, 80)) + ")")
+		}
+		sb.WriteString("\n")
 	}
 	return sb.String()
 }
@@ -269,7 +332,7 @@ func (c *Chat) Facts(ctx context.Context) string {
 	now := c.cfg.Now()
 	b := brief.Compose(ctx, c.cfg.Sources, now)
 	return "Teď je " + now.In(c.cfg.Sources.Loc).Format("2006-01-02 15:04 MST") + ".\n" +
-		html.UnescapeString(tags.ReplaceAllString(b.HTML, ""))
+		html.UnescapeString(tags.ReplaceAllString(b.HTML, "")) + c.gateFacts(ctx)
 }
 
 // Delivery ------------------------------------------------------------------------
@@ -330,6 +393,7 @@ func (c *Chat) morning(ctx context.Context) {
 	if day == "" {
 		return
 	}
+	c.expiring(ctx)
 	if err := c.sendBrief(ctx, c.cfg.ChatID, brief.Compose(ctx, c.cfg.Sources, now)); err != nil {
 		c.log.Error("brief not sent, retrying", "err", err)
 		return

@@ -7,6 +7,9 @@
 .env
 deploy/promo-api/bin/
 deploy/promo-api/data/
+deploy/promo-api/vault/
+deploy/promo-api/keys/
+deploy/promo-api/journal/
 deploy/postiz/cloudflared/config.yml
 deploy/postiz/cloudflared/*.json
 .DS_Store

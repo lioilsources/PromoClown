@@ -23,6 +23,8 @@ echo "==> exec allowlist: only the PromoClown CLIs"
 for bin in promo promo-ingest store-reviews store-metrics youtube-comments reddit-monitor bluesky-mentions; do
     openclaw approvals allowlist add --agent main "$HOME/.local/bin/$bin"
 done
+# The personal agent has a single tool (05-sasek-gate.json5).
+openclaw approvals allowlist add --agent sasek "$HOME/.local/bin/sasek"
 
 echo "==> heartbeat checklist"
 # HEARTBEAT.md is no longer read at runtime; doctor --fix moves it into the

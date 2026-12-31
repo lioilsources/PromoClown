@@ -27,11 +27,45 @@ services:
       # Export directory of the store-metrics collector, for the brief. The
       # collector replaces the file, so the directory is mounted, not the file.
       - ${SASEK_METRICS_DIR:-./data}:/metrics:ro
+      # Rules of the gate; only grants made by a button are written here.
+      # The encrypted secrets are in there too, the key is not.
+      - ./vault:/vault:ro
+      - ./vault/grants.d:/vault/grants.d
     ports:
       # LAN only. Snap Docker publishes around ufw, so the bind address is the
       # actual restriction. The Spark agent calls http://<joda-host>:8094.
       - "${PROMO_BIND:?PROMO_BIND is not set, see .env.example}:8094:8094"
     mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  # Carries out approved actions and is the only one with the vault key.
+  # COMPOSE_PROFILES=sasek in .env starts it. No published port: only
+  # promo-api, on the same compose network, can reach it.
+  sasek-exec:
+    profiles: [sasek]
+    build:
+      context: .
+      dockerfile: Dockerfile.exec
+    image: promoclown/sasek-exec:latest
+    container_name: sasek-exec
+    restart: unless-stopped
+    user: "1000:1000"
+    # Deliberately no env_file: it must not see the bot, admin or Postiz keys.
+    environment:
+      SASEK_PERMIT_KEY: ${SASEK_PERMIT_KEY:-}
+    volumes:
+      - ./vault:/vault
+      - ./keys:/keys
+      - ./journal:/journal
+    read_only: true
+    # No no-new-privileges: under snap Docker the exec then fails with "operation
+    # not permitted". The user is not root and the image has no setuid binary.
+    cap_drop: [ALL]
+    mem_limit: 192m
     logging:
       driver: json-file
       options:

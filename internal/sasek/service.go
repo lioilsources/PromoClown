@@ -1,7 +1,7 @@
 // Package sasek is the deterministic half of the personal agent (plan
 // Prompts/01-SASEK_PLAN.md): it queues what the owner says as turns for the
 // brain on the Spark, which pulls them, and keeps the answers. Nothing in here
-// calls a model or performs an outward action.
+// calls a model; outward actions are decided here and carried out by sasek-exec.
 package sasek
 
 import (
@@ -15,6 +15,7 @@ import (
 
 	promodb "github.com/lioilsources/promoclown/internal/db"
 	"github.com/lioilsources/promoclown/internal/sasek/db"
+	"github.com/lioilsources/promoclown/internal/sasek/policy"
 )
 
 const (
@@ -40,13 +41,15 @@ type Service struct {
 
 	mu        sync.Mutex
 	brainSeen time.Time
+	policy    *policy.Policy
+	loc       *time.Location
 }
 
 func New(conn *sql.DB, now func() time.Time) *Service {
 	return &Service{conn: conn, q: db.New(conn), now: now, ready: make(chan struct{}, 1)}
 }
 
-// Ready signals that a finished turn waits for delivery.
+// Ready signals that something waits for the chat or for the runner.
 func (s *Service) Ready() <-chan struct{} { return s.ready }
 
 func (s *Service) signal() {

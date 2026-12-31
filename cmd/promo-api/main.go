@@ -60,6 +60,7 @@ type config struct {
 	// Šašek, the personal agent in the same chat. Off without a brain token.
 	brainToken, brokerURL, metricsCSV string
 	sasekProfiles                     []string
+	permitKey, execURL, vaultDir      string // the gate; no key = off
 }
 
 func env(key, def string) string {
@@ -137,6 +138,22 @@ func loadConfig() (config, error) {
 	c.brokerURL = env("SASEK_BROKER_URL", "")
 	c.metricsCSV = env("SASEK_METRICS_CSV", "")
 	c.sasekProfiles = splitList(env("SASEK_PROFILES", "llm"))
+	c.permitKey = os.Getenv("SASEK_PERMIT_KEY")
+	c.execURL = env("SASEK_EXEC_URL", "http://sasek-exec:8095")
+	c.vaultDir = env("SASEK_VAULT_DIR", "/vault")
+	if c.permitKey != "" {
+		if len(c.permitKey) < 32 {
+			bad("SASEK_PERMIT_KEY must have at least 32 characters (openssl rand -hex 32)")
+		}
+		if c.brainToken == "" {
+			bad("SASEK_PERMIT_KEY needs SASEK_BRAIN_TOKEN")
+		}
+		for _, other := range []string{c.brainToken, c.agentToken, c.adminToken} {
+			if c.permitKey == other {
+				bad("SASEK_PERMIT_KEY must differ from every token")
+			}
+		}
+	}
 	if c.brainToken != "" {
 		switch {
 		case len(c.brainToken) < 32:
@@ -283,12 +300,12 @@ func backup(ctx context.Context, cfg config) error {
 		return err
 	}
 	defer conn.Close()
-	path, err := db.Backup(ctx, conn, filepath.Join(filepath.Dir(cfg.dbPath), "backups"), 14, time.Now())
+	path, err := db.Backup(ctx, conn, filepath.Join(filepath.Dir(cfg.dbPath), "backups"), "promo", 14, time.Now())
 	if err != nil {
 		return err
 	}
 	fmt.Println(path)
-	return nil
+	return backupSasek(ctx, cfg)
 }
 
 func open(cfg config) (*core.Service, func(), error) {

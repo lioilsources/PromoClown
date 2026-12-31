@@ -20,9 +20,19 @@ mkdir -p "$here/bin"
 (cd "$repo" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -trimpath -ldflags="-s -w -X main.version=$version" -o "$here/bin/promo-api" ./cmd/promo-api)
 
+echo "==> build sasek-exec and sops (linux/amd64)"
+(cd "$repo" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+    go build -trimpath -ldflags="-s -w" -o "$here/bin/sasek-exec" ./cmd/sasek-exec)
+sops=v3.13.3
+if [ ! -x "$here/bin/sops" ] || [ "$(cat "$here/bin/sops.version" 2>/dev/null)" != "$sops" ]; then
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go install -trimpath -ldflags="-s -w" "github.com/getsops/sops/v3/cmd/sops@$sops"
+    cp "$(go env GOPATH)/bin/linux_amd64/sops" "$here/bin/sops"
+    echo "$sops" > "$here/bin/sops.version"
+fi
+
 echo "==> sync to $host:$dest"
 ssh "$host" "mkdir -p $dest"
-rsync -a --exclude .env --exclude data "$here/" "$host:$dest/"
+rsync -a --exclude .env --exclude data --exclude vault --exclude keys --exclude journal "$here/" "$host:$dest/"
 
 ssh "$host" bash -s -- "$dest" <<'REMOTE'
 set -euo pipefail
@@ -32,7 +42,8 @@ if [ ! -f .env ]; then
     exit 1
 fi
 chmod 600 .env
-mkdir -p data
+mkdir -p data vault/grants.d keys journal
+chmod 700 keys journal
 docker compose up -d --build
 # </dev/null: exec -T would otherwise read the rest of this script.
 for _ in $(seq 1 20); do

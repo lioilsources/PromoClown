@@ -1,0 +1,12 @@
+# What the agent may do. Anything not listed is denied.
+version: 1
+defaults: {mode: deny}
+limits: {outward_per_day: 30}
+
+grants:
+  - id: ifttt-ven
+    tool: ifttt.fire
+    accounts: [ifttt]
+    mode: ask
+    limit: 20/day
+    expires: 2027-06-30

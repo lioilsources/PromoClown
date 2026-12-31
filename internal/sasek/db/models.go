@@ -8,6 +8,55 @@ import (
 	"database/sql"
 )
 
+type Action struct {
+	ID            int64
+	TurnID        sql.NullInt64
+	Tool          string
+	Account       string
+	Payload       string
+	PayloadSha256 string
+	Preview       string
+	Revision      int64
+	GrantID       string
+	Mode          string
+	Reason        string
+	Tainted       bool
+	Status        string
+	ExpiresAt     sql.NullString
+	Result        string
+	TelegramMsgID sql.NullInt64
+	AnnouncedAt   sql.NullString
+	CreatedAt     string
+	UpdatedAt     string
+}
+
+type ActionEvent struct {
+	ID        int64
+	ActionID  int64
+	Status    string
+	Actor     string
+	Detail    string
+	CreatedAt string
+}
+
+type Decision struct {
+	ID          int64
+	Source      string
+	SourceRef   string
+	Kind        string
+	Question    string
+	Facts       string
+	Options     string
+	Recommended string
+	BananaPick  string
+	Dialog      string
+	DialogBy    string
+	Tainted     bool
+	Chosen      string
+	CreatedAt   string
+	ChosenAt    sql.NullString
+}
+
 type Session struct {
 	ID        int64
 	TopicID   int64

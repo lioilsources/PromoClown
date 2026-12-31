@@ -1,0 +1,7 @@
+# What exists and how to reach it. Values of secrets live in secrets.sops.yaml.
+version: 1
+accounts:
+  ifttt:
+    kind: ifttt
+    secret: ifttt_key
+    events: [sasek_test]
