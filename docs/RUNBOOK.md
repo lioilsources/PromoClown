@@ -203,7 +203,8 @@ mac$ export PROMO_API_URL=http://<joda-host>:8094 PROMO_TOKEN=<PROMO_ADMIN_TOKEN
 mac$ go run ./cmd/promo projects import projects.yaml
 mac$ go run ./cmd/promo projects list
 
-mac$ A=deploy/PromoClown/deploy/promo-api/data/assets
+# Assety můžou ležet mimo data/ (PROMO_ASSETS_HOST_DIR v .env na JODĚ); data/assets je pak jen prázdný mountpoint.
+mac$ A=$(ssh joda "sed -n 's/^PROMO_ASSETS_HOST_DIR=//p' deploy/PromoClown/deploy/promo-api/.env"); A=${A:-deploy/PromoClown/deploy/promo-api/data/assets}
 mac$ ssh joda "mkdir -p $A/kirian/screenshots $A/kirian/shorts $A/doggiowars/screenshots"
 mac$ scp /Volumes/YOTTA/Dev/Kiran/tyrian_mobile/assets/icon/icon.png joda:$A/kirian/
 mac$ scp /Volumes/YOTTA/Dev/Kiran/tyrian_mobile/marketing/play-assets/phone/* joda:$A/kirian/screenshots/
