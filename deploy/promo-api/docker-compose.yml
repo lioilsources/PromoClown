@@ -24,6 +24,9 @@ services:
     volumes:
       # Snap Docker only sees $HOME and /media on JODA; ./data is under $HOME.
       - ${PROMO_DATA_DIR:-./data}:/data
+      # Images and videos are large (20+ GB) and may live on another disk than the
+      # database. Not PROMO_ASSETS_DIR: env_file would pass that one to the app.
+      - ${PROMO_ASSETS_HOST_DIR:-${PROMO_DATA_DIR:-./data}/assets}:/data/assets
       # Export directory of the store-metrics collector, for the brief. The
       # collector replaces the file, so the directory is mounted, not the file.
       - ${SASEK_METRICS_DIR:-./data}:/metrics:ro

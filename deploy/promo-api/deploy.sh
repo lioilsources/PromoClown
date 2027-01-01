@@ -42,7 +42,7 @@ if [ ! -f .env ]; then
     exit 1
 fi
 chmod 600 .env
-mkdir -p data vault/grants.d keys journal
+mkdir -p data/assets vault/grants.d keys journal
 chmod 700 keys journal
 docker compose up -d --build
 # </dev/null: exec -T would otherwise read the rest of this script.
